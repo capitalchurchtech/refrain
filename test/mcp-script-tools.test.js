@@ -87,6 +87,19 @@ test("a build waits for the person's answers, then writes a bundle without overw
   assert.equal(path.basename(second.file), "Baker 2.probundle", "never over an existing file");
 });
 
+test("\"none\" for reused slides means none, not a picture called none", { skip }, async () => {
+  const { ctx } = setup();
+  const d = await parseScriptTool({ text: SCRIPT, type: "example-show" }, ctx);
+  for (const answer of [{ title_slide: "none" }, { title_slide: "None", verse_slide: "no", logo_slide: "NONE" }]) {
+    const r = await updateDraftTool({ draft_id: d.draft_id, reused: answer }, ctx);
+    assert.deepEqual(r.answers.reused, { title_slide: null, verse_slide: null, logo_slide: null, none: true });
+    assert.equal(r.slides, d.slides, "no title slide added");
+    assert.equal(r.ask_before_building.some((q) => q.id === "reused"), false, "the question counts as answered");
+  }
+  const later = await updateDraftTool({ draft_id: d.draft_id, reused: { title_slide: "title.png" } }, ctx);
+  assert.equal(later.slides, d.slides + 2, "a real file still adds the title slide");
+});
+
 test("corrections use the slide numbers the person saw, before a title slide is added", { skip }, async () => {
   const { ctx } = setup();
   const d = await parseScriptTool({ text: SCRIPT, type: "example-show" }, ctx);
