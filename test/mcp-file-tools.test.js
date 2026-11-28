@@ -272,7 +272,25 @@ test("media: added as background, foreground or a box, carried in the bundle, sw
   assert.deepEqual(r.slides[0].changed.media_added, [{ file: "Sermon Art.png", as: "background" }, { file: "Sermon Art.png", as: "box" }]);
   const s1 = (await call("refrain_read_slide", { copy_id: copy.copy_id, slide: 1 })).slide;
   assert.ok(s1.media.some((m) => m.file === "Sermon Art.png" && m.layer === 0), "background layer");
-  assert.deepEqual([s1.boxes[0].name, s1.boxes[0].picture], ["Art", "Sermon Art.png"]);
+  // Objects run front to back: the new picture sits behind the words, in front of any highlight or panel.
+  const art = s1.boxes.findIndex((b) => b.name === "Art");
+  assert.equal(s1.boxes[art]?.picture, "Sermon Art.png");
+  assert.ok(s1.boxes.some((b) => b.kind === "text"), "the fixture slide has words to stay in front of");
+  assert.ok(s1.boxes.every((b, i) => b.kind !== "text" || i < art), "every text box is in front of the picture");
+  assert.ok(s1.boxes.slice(art + 1).every((b) => ["highlight", "panel"].includes(b.role)), "only a highlight or panel behind it");
+  // A picture that fills the slide is a panel, so it goes behind everything, highlights included.
+  await call("refrain_edit_slides", { copy_id: copy.copy_id, changes: [{ slide: 2, add_media: [{ file: picture, as: "box", name: "Full", x: 0, y: 0, width: 1920, height: 1080 }] }] });
+  const s2 = (await call("refrain_read_slide", { copy_id: copy.copy_id, slide: 2 })).slide;
+  const full = s2.boxes.findIndex((b) => b.name === "Full");
+  assert.equal(s2.boxes[full]?.role, "panel");
+  assert.ok(s2.boxes.slice(full + 1).every((b) => b.role === "panel"), "nothing but another panel behind a full-frame picture");
+  assert.ok(s2.boxes.slice(0, full).some((b) => b.kind === "text"), "the words stay in front");
+  // A small square picture is a QR code, which the house order puts in front of a photo.
+  await call("refrain_edit_slides", { copy_id: copy.copy_id, changes: [{ slide: 1, add_media: [{ file: picture, as: "box", name: "Code" }] }] });
+  const s1b = (await call("refrain_read_slide", { copy_id: copy.copy_id, slide: 1 })).slide;
+  const code = s1b.boxes.findIndex((b) => b.name === "Code");
+  assert.equal(s1b.boxes[code]?.role, "qr");
+  assert.ok(code < s1b.boxes.findIndex((b) => b.name === "Art"), "the QR code in front of the photo");
   assert.ok((await call("refrain_read_slide", { copy_id: copy.copy_id, slide: 2 })).slide.media.some((m) => m.file === "Sermon Art.png" && m.layer === 1), "foreground layer");
   const entries = lib.readBundle(fs.readFileSync(copy.file)).map((e) => e.name);
   assert.equal(entries.filter((n) => n.endsWith("/Media/Assets/Sermon Art.png")).length, 1, "the file is in the bundle once, under the workspace its media already uses");

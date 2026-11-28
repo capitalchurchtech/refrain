@@ -735,7 +735,16 @@ export async function editSlidesTool(args, env) {
       if (as === "box") {
         const b = base(item);
         const bounds = ["x", "y", "width", "height"].every((k) => typeof m[k] === "number") ? { x: m.x, y: m.y, width: m.width, height: m.height } : undefined;
-        try { b.elements = [p.mediaBox(info, workspace, { name: m.name, bounds, like: likeMedia(p, d, info.kind).media }), ...(b.elements ?? [])]; } catch (err) { say(`${at}: ${err.message}`); }
+        // In the house order (ProPresenter lists objects front to back), by the picture's own job: a photo or
+        // QR code behind the words, a full-frame picture (a panel) behind highlights too. Put at the front, it
+        // covered the slide's words.
+        try {
+          const els = b.elements ?? [], { roleOf } = p.createRoles();
+          const box = p.mediaBox(info, workspace, { name: m.name, bounds, like: likeMedia(p, d, info.kind).media });
+          const rank = p.STACK.indexOf(roleOf(box));
+          const behind = els.findIndex((e) => p.STACK.indexOf(roleOf(e)) > rank);
+          b.elements = behind < 0 ? [...els, box] : [...els.slice(0, behind), box, ...els.slice(behind)];
+        } catch (err) { say(`${at}: ${err.message}`); }
       } else {
         try { item.actions = [...(item.actions ?? []), p.mediaAction(info, workspace, { layer: as, like: likeMedia(p, d, info.kind).action })]; } catch (err) { say(`${at}: ${err.message}`); }
       }
