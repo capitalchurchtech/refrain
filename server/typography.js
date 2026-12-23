@@ -32,8 +32,27 @@ function paragraphs(lines) {
   return out.filter((p) => p.length);
 }
 
+// Said as one: a break inside reads wrongly.
+const TOGETHER = ["one another", "each other"];
+// Words that lean on the next one: helping verbs, and the words that introduce a noun.
+const LEANS = new Set("will would shall should can could may might must cannot my your their our its this these those every".split(" "));
+const plain = (text) => wordsOf(text).map((w) => bare(w).toLowerCase());
+
+/** The phrase of `phrases` that a break between these two lines cuts in two, or null. */
+function cut(a, b, phrases) {
+  const left = plain(a);
+  const all = [...left, ...plain(b)];
+  return phrases.find((phrase) => {
+    const p = plain(phrase);
+    for (let at = Math.max(0, left.length - p.length + 1); at < left.length; at++) {
+      if (p.every((w, i) => all[at + i] === w)) return p.length > 1;
+    }
+    return false;
+  }) ?? null;
+}
+
 /** Why a break between these two lines splits something that belongs together, or null. */
-function split(a, b) {
+function split(a, b, keep = []) {
   const last = a.text.split(/\s+/).at(-1) ?? "";
   const first = b.text.split(/\s+/)[0] ?? "";
   if (/\p{L}[-‐]$/u.test(last)) return { code: "hyphen-break", message: `breaks ${said(`${last}${first}`)} at its hyphen: put a break before ${said(last)}, or widen the box` };
@@ -48,11 +67,14 @@ function split(a, b) {
   const before = a.text.split(/\s+/).at(-2);
   const titled = TITLES.has(bare(last).toLowerCase()) && cap(first);
   const named = cap(last) && cap(first) && !/[.,;:!?]$/.test(last) && before && !/[.!?]["'”’]*$/.test(before) && all.filter(cap).length < all.length / 2;
+  const phrase = cut(a.text, b.text, [...TOGETHER, ...keep]);
+  if (phrase) return { code: "split-phrase", message: `splits ${said(phrase)}: keep those words on one line` };
+  if (LEANS.has(last) && first && !WEAK.has(first.toLowerCase())) return { code: "split-phrase", message: `splits ${said(`${last} ${first}`)}: move ${said(last)} down to the next line` };
   return titled || named ? { code: "split-name", message: `may split the name ${said(`${last} ${first}`)}: put a break before ${said(last)}` } : null;
 }
 
 /** The findings for one box's drawn lines. */
-export function lineFindings(lines) {
+export function lineFindings(lines, keep = []) {
   const found = [];
   const add = (code, line, message) => found.push({ code, line, message: `Line ${line} ${message}` });
   const widest = Math.max(0, ...lines.map((l) => l.width ?? 0));
@@ -62,7 +84,7 @@ export function lineFindings(lines) {
       const [a, b] = [para[i], para[i + 1]];
       const words = a.text.split(/\s+/);
       const last = words.at(-1);
-      const broken = split(a, b);
+      const broken = split(a, b, keep);
       if (broken) add(broken.code, a.n, broken.message);
       else if (!isAddress(b.text) && words.length > 1 && WEAK.has(last.toLowerCase())) add("weak-ending", a.n, `ends on ${said(last)}: move ${said(last)} down to the start of line ${b.n}`);
     }
@@ -97,6 +119,43 @@ export function isTwinOnly({ group = "", label = "", boxes = [] }, rules = []) {
     && boxes.some((b) => b.kind === "image" && b.w >= r.square_picture_from && Math.abs(b.w - b.h) <= b.w * 0.02));
 }
 
+const named = (a, b) => String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
+const untagged = (group) => String(group ?? "").replace(/^\s*[([][^)\]]+[)\]]\s*/, "").trim().toLowerCase();
+
+/**
+ * A church's rule that one slide follows another in one look only (`follow`: [{ group, after, label }]):
+ * in a group with that prefix, a slide labelled `after` is followed by one labelled `label`. `slides`:
+ * [{ group, label }] in order. Returns the followers the other look has none of at that place, which are
+ * meant to have no twin. Where the other look does have one there, the two pair like any others.
+ */
+export function followOnly(slides, rules = []) {
+  const only = new Set();
+  for (const r of rules) {
+    const anchors = (group) => slides.flatMap((s, i) => (s.group === group && named(s.label, r.after) ? [i] : []));
+    for (const group of new Set(slides.map((s) => s.group).filter((g) => g?.startsWith(r.group)))) {
+      const others = [...new Set(slides.map((s) => s.group))].filter((g) => g !== group && !g?.startsWith(r.group) && untagged(g) === untagged(group));
+      if (!others.length) continue;
+      for (const [nth, i] of anchors(group).entries()) {
+        const next = slides[i + 1];
+        if (!next || !named(next.label, r.label)) continue;
+        const there = others.some((other) => {
+          const at = anchors(other)[nth];
+          return at !== undefined && named(slides[at + 1]?.label, r.label);
+        });
+        if (!there) only.add(i + 1);
+      }
+    }
+  }
+  return new Set([...only].map((i) => slides[i]));
+}
+
+/** Slides a follow rule asks something after that isn't there. */
+function followFindings(slides, rules = []) {
+  return rules.flatMap((r) => slides.flatMap((s, i) => (s.group?.startsWith(r.group) && named(s.label, r.after) && !named(slides[i + 1]?.label, r.label)
+    ? [{ code: "follow-missing", slide: s.number ?? null, message: `A ${said(r.label)} slide goes straight after ${said(r.after)} in "${s.group}": there is none here.` }]
+    : [])));
+}
+
 /** The ```refrain-checks blocks of the church folder's skills. */
 export function loadChecks(church) {
   const out = { marks: [] };
@@ -113,6 +172,12 @@ export function loadChecks(church) {
       if (Array.isArray(rules.twins)) out.twins = rules.twins.filter((t) => Array.isArray(t) && t.length === 2 && t.every((x) => typeof x === "string" && x));
       for (const r of rules.twin_only ?? []) {
         if (typeof r?.group === "string" && r.group && Array.isArray(r.labels) && r.labels.every((l) => typeof l === "string") && Number.isFinite(r.square_picture_from)) (out.twinOnly ??= []).push(r);
+      }
+      for (const r of rules.follow ?? []) {
+        if ([r?.group, r?.after, r?.label].every((v) => typeof v === "string" && v.trim())) (out.follow ??= []).push({ group: r.group, after: r.after, label: r.label });
+      }
+      for (const phrase of rules.keep_together ?? []) {
+        if (typeof phrase === "string" && phrase.trim().includes(" ")) (out.keep ??= []).push(phrase.trim().slice(0, 100));
       }
       for (const r of rules.glyphs ?? []) {
         if (typeof r?.font === "string" && r.font && typeof r.wrong === "string" && r.wrong) (out.glyphs ??= []).push(r);
@@ -176,14 +241,31 @@ export function glyphRuleFindings(boxes, rules = []) {
   });
 }
 
+/**
+ * Words drawn partly over a small picture (a logo), or up against the side of the slide. A line wholly
+ * inside a picture is words set on it, which is meant.
+ */
+export function placeFindings({ texts = [], pictures = [], width = 0 }) {
+  return texts.flatMap((t) => {
+    for (const l of t.lines.filter((x) => x.text)) {
+      const box = { x: l.left, y: l.top, w: l.width, h: l.baseline - l.top };
+      const over = pictures.find(({ visible: v }) => Math.min(box.x + box.w, v.x + v.w) - Math.max(box.x, v.x) > 4 && Math.min(box.y + box.h, v.y + v.h) - Math.max(box.y, v.y) > 4
+        && !(v.x <= box.x && v.y <= box.y && v.x + v.w >= box.x + box.w && v.y + v.h >= box.y + box.h));
+      if (over) return [{ code: "over-picture", box: t.id, name: t.name, message: `${said(l.text)} runs into the picture${over.name ? ` ${said(over.name)}` : ""}: narrow box ${t.id}, or break the line.` }];
+      if (width && (box.x + box.w > width * 0.98 || box.x < width * 0.02)) return [{ code: "near-edge", box: t.id, name: t.name, message: `${said(l.text)} reaches the edge of the slide: narrow box ${t.id}, or move it in.` }];
+    }
+    return [];
+  });
+}
+
 /** Everything about one drawn slide, each finding naming its box. */
 export function slideFindings(drawn, checks = { marks: [] }, boxes = []) {
   const hidden = hiddenBoxes(boxes);
   const texts = (drawn.texts ?? []).filter((t) => !hidden.has(t.id));
   const glyphs = (drawn.missingGlyphs ?? []).filter((g) => !hidden.has(g.id)).map((g) => ({ code: "missing-glyph", box: g.id, name: g.name, message: `${g.font} has no ${[...g.chars].join(" ")}: it shows in another face or wrongly. Choose a font that has it, or check the spelling with the person.` }));
   const cut = (drawn.overflow ?? []).map((name) => ({ code: "cut-off", box: null, name, message: `Words are cut off${name ? ` in ${name}` : ""}.` }));
-  const lines = texts.flatMap((t) => lineFindings(t.lines).map((f) => ({ ...f, box: t.id, name: t.name, message: `${t.name ? `Box ${said(t.name)}: ` : ""}${f.message}.` })));
-  return [...cut, ...lines, ...markFindings({ ...drawn, texts }, checks.marks), ...glyphs, ...barFindings(boxes, texts)];
+  const lines = texts.flatMap((t) => lineFindings(t.lines, checks.keep).map((f) => ({ ...f, box: t.id, name: t.name, message: `${t.name ? `Box ${said(t.name)}: ` : ""}${f.message}.` })));
+  return [...cut, ...lines, ...markFindings({ ...drawn, texts }, checks.marks), ...glyphs, ...barFindings(boxes, texts), ...placeFindings({ ...drawn, texts })];
 }
 
 /**
@@ -193,9 +275,10 @@ export function slideFindings(drawn, checks = { marks: [] }, boxes = []) {
  * order. Quotes: from `long_from_lines` drawn lines on the full-screen slide, the long layout; fewer,
  * the short one; the twin takes the same. A layout is told from the height of its type's capitals.
  */
-export function deckFindings(all, { twins = [], quotes = null } = {}) {
-  const slides = all.filter((s) => !s.extra);
-  const found = [];
+export function deckFindings(all, { twins = [], quotes = null, follow = [] } = {}) {
+  const alone = followOnly(all, follow);
+  const slides = all.filter((s) => !s.extra && !alone.has(s));
+  const found = followFindings(all, follow);
   const add = (code, s, message) => found.push({ code, slide: s?.number ?? null, message });
   const marked = (s) => quotes && (s?.drawn?.pictures ?? []).some((p) => `${p.name} ${p.file}`.toLowerCase().includes(quotes.mark.toLowerCase()));
   for (const [full, other] of twins) {

@@ -87,7 +87,7 @@ export function claudeSlidesRouter({ busyReason = () => null, appRoot = process.
     const workspace = localWorkspace(path.resolve(userWorkspaces ?? USER_WORKSPACES));
     const checks = loadChecks(church());
     const out = await runWorker(new URL("./claude-slides-worker.js", import.meta.url), {
-      workerData: { twinOnly: checks.twinOnly, conventions: d.conventions.data, file: d.file, inside: d.inside && d.file.endsWith(".proplaylist") ? d.inside : null, baseline: d.baseline, cacheDir, workspace, maxEntryBytes: ENTRY_BYTES, html: engine === "browser" },
+      workerData: { twinOnly: checks.twinOnly, follow: checks.follow, conventions: d.conventions.data, file: d.file, inside: d.inside && d.file.endsWith(".proplaylist") ? d.inside : null, baseline: d.baseline, cacheDir, workspace, maxEntryBytes: ENTRY_BYTES, html: engine === "browser" },
       ms: READ_MS,
       tooLong: "Reading the draft took too long and was stopped.",
     });

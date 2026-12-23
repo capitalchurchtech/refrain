@@ -95,7 +95,7 @@ export function createSlideRenderer({ dir, helper = slidesHelper, run = runHelpe
     }
     return Promise.all(slides.map(async (s) => {
       const report = await readFile(s.report, "utf8").then(JSON.parse).catch(() => null);
-      return report && existsSync(s.file) ? { key: s.key, file: s.file, ...report } : null;
+      return report && existsSync(s.file) ? { key: s.key, file: s.file, width: s.scene.width, ...report } : null;
     }));
   }
 

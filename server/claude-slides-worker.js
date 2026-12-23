@@ -12,7 +12,7 @@ import { presentationScenes } from "./slide-scene.js";
 import { drawWithPictures, pictureSource } from "./slide-pictures.js";
 import { entryKey, playlistsOf, structureOf } from "./claude-playlist.js";
 import { twinsOf } from "./claude-twins.js";
-import { isTwinOnly } from "./typography.js";
+import { followOnly, isTwinOnly } from "./typography.js";
 
 const MEDIA = /\.(png|jpe?g|gif|tiff?|heic|bmp|webp|mp4|m4v|mov)$/i;
 
@@ -142,6 +142,8 @@ try {
   // A slide one look has on purpose (the church's own rule) is left out of pairing, so those around it still pair.
   const groupName = (id) => structure.groups.find((g) => g.slides.includes(id))?.name;
   for (const s of slides) s.extra = isTwinOnly({ group: groupName(s.id), label: s.label, boxes: boxes.get(s.id) ?? [] }, workerData.twinOnly);
+  const inOrder = slides.map((s) => ({ s, group: groupName(s.id), label: s.label }));
+  for (const x of followOnly(inOrder, workerData.follow)) x.s.extra = true;
   const twins = twinsOf(structure, slides.filter((s) => !s.extra).map((s) => ({ id: s.id, label: s.label, words: words.get(s.id) ?? "" })), workerData.conventions);
   for (const s of slides) Object.assign(s, twins.of.get(s.id) ?? {});
   parentPort.postMessage({ ok: true, slides, removed, drawn, pictures, structure, lanes: twins.lanes });

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { deckFindings, isTwinOnly, lineFindings, loadChecks, markFindings } from "../server/typography.js";
+import { deckFindings, followOnly, isTwinOnly, lineFindings, loadChecks, markFindings } from "../server/typography.js";
 
 const lines = (...rows) => rows.map((r) => (Array.isArray(r) ? { text: r[0], width: r[1] } : { text: r, width: 500 }));
 const codes = (...rows) => lineFindings(lines(...rows)).map((f) => f.code);
@@ -66,4 +66,16 @@ test("a slide one side has on purpose is left out, and a real extra one still sh
   const deck = (extra) => [{ number: 1, group: "(A) Talk", label: "x" }, { number: 2, group: "(B) Talk", label: "x" }, { number: 3, group: "(B) Talk", label: "Card", extra }];
   assert.deepEqual(deckFindings(deck(true), checks), []);
   assert.equal(deckFindings(deck(false), checks)[0].code, "twin-mismatch");
+});
+
+test("a slide a church has follow another is asked for, and not asked of the other look", () => {
+  const rule = { group: "(A)", after: "Point", label: "Blank" };
+  const deck = (a, b) => [...a.map((label) => ({ group: "(A) Talk", label })), ...b.map((label) => ({ group: "(B) Talk", label }))].map((s, i) => ({ ...s, number: i + 1 }));
+  const codes = (slides) => deckFindings(slides, { twins: [["(A)", "(B)"]], follow: [rule] }).map((f) => `${f.code}:${f.slide}`);
+  assert.deepEqual(codes(deck(["Intro", "Point", "Blank", "Verse"], ["Intro", "Point", "Verse"])), []);
+  assert.deepEqual(codes(deck(["Point", "Verse"], ["Point", "Verse"])), ["follow-missing:1"]);
+  // Both looks end with one: they stay a pair, and only the one in the middle stands alone.
+  const slides = deck(["Point", "Blank", "Point", "Blank"], ["Point", "Point", "Blank"]);
+  assert.deepEqual(codes(slides), []);
+  assert.deepEqual([...followOnly(slides, [rule])].map((s) => s.number), [2]);
 });

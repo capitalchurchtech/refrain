@@ -178,6 +178,27 @@ font claims a character and draws it wrongly, name it in the church folder's
 
 This reads each box's main font, not a second font used for part of its words.
 
+Refrain also keeps a few things said as one on one line ("one another", a
+helping verb and its verb, "this" and its noun). A church can add its own:
+
+```json
+{ "keep_together": ["sing by the river"] }
+```
+
+A slide that one look always has after another is a `follow` rule:
+
+```json
+{ "follow": [{ "group": "(A)", "after": "Point", "label": "Blank" }] }
+```
+
+Check flags a "Point" slide in an "(A) …" group with no "Blank" straight after
+it, and doesn't ask the other look for that Blank. Where the other look has its
+own Blank at that place, the two pair as usual.
+
+A typed line break with nothing wrong with it is never moved. Check also reports
+words running into a small picture such as a logo, reaching the side of the
+slide, or wrapping below their highlight. `type_size` can be changed on its own.
+
 `words: ""` empties a box. Check lists what to act on under findings, and sums up
 unnamed boxes, object order and unread fields under housekeeping.
 

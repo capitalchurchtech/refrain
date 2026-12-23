@@ -139,7 +139,11 @@ test("words change on a copy; a new presentation is built from existing slides",
   const slide = (await call("refrain_read_slide", { copy_id: copy.copy_id, slide: 1 })).slide;
   assert.equal(slide.boxes.find((b) => b.id === box.id).size, 72);
   await assert.rejects(call("refrain_edit_boxes", { copy_id: copy.copy_id, changes: [{ box: box.id, words: 4 }] }), /give the words/);
-  await assert.rejects(call("refrain_edit_boxes", { copy_id: copy.copy_id, changes: [{ box: box.id, type_size: 72 }] }), /give the words/);
+  const resized = await call("refrain_edit_boxes", { copy_id: copy.copy_id, changes: [{ box: box.id, type_size: 60 }] });
+  assert.equal(resized.changes[0].changed.type_size, 60);
+  const sized = (await call("refrain_read_slide", { copy_id: copy.copy_id, slide: 1 })).slide.boxes.find((b) => b.id === box.id);
+  assert.deepEqual([sized.size, sized.words], [60, slide.boxes.find((b) => b.id === box.id).words], "the size alone changes");
+  await call("refrain_edit_boxes", { copy_id: copy.copy_id, changes: [{ box: box.id, type_size: 72 }] });
 
   const built = await call("refrain_build_from", {
     source: { copy_id: copy.copy_id }, name: "Week Two",
