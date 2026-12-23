@@ -23,7 +23,7 @@ async function setup() {
   const staging = path.join(root, "staging");
   // Bundles off: the general tools must not need it.
   // No ProPresenter workspace: these tests must not read this computer's.
-  const server = createMcpServer({ root, staging, getConfig: () => ({ features: { probundle: false } }), userWorkspaces: path.join(root, "no-propresenter") });
+  const server = createMcpServer({ root, staging, getConfig: () => ({ features: { probundle: false } }), userWorkspaces: path.join(root, "no-propresenter"), slidesHelper: () => null }); // no drawing: the same on every computer
   const client = new Client({ name: "test", version: "1" });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(a), client.connect(b)]);
@@ -78,7 +78,7 @@ test("open and read a bundle and a theme, read only", { skip }, async () => {
   const withBoxes = await call("refrain_open", { path: bundle, boxes: true });
   assert.equal(o.kind, "probundle");
   assert.equal(o.slide_count, 4);
-  assert.equal(o.can_change, false, "sample.pro carries a field the schema lacks");
+  assert.equal(o.can_change, true, "sample.pro carries a field the schema lacks, shown to survive a rewrite");
   assert.deepEqual(o.slides.map((s) => s.label), ["Welcome", "Speaker Intro", "Harvest Supper", "Blank"]);
   assert.match(withBoxes.slides[0].boxes[0].id, /^[0-9A-F-]{36}$/);
 
@@ -90,7 +90,7 @@ test("open and read a bundle and a theme, read only", { skip }, async () => {
   const t = await call("refrain_open", { path: path.join(FIX, "sample.protheme") });
   assert.deepEqual([t.kind, t.name, t.slide_count, t.can_change], ["protheme", "Example Theme", 2, true]);
   const c = await call("refrain_check", { path: path.join(FIX, "sample.protheme") });
-  assert.deepEqual(c.findings.map((f) => f.code), ["same-name"], "two boxes on the Verse slide are both called Text");
+  assert.deepEqual([c.findings, c.housekeeping.map((f) => [f.code, f.count])], [[], [["same-name", 1]]], "two boxes on the Verse slide are both called Text, which shows nothing wrong");
 });
 
 test("a theme is tidied on a working copy; the original never changes", { skip }, async () => {
@@ -117,9 +117,15 @@ test("a theme is tidied on a working copy; the original never changes", { skip }
   await assert.rejects(call("refrain_edit_boxes", { changes: [] }), /working copy/);
 });
 
-test("a file the reader can't fully read is not copied for changing", { skip }, async () => {
+test("a field the schema lacks is still there after the copy is changed", { skip }, async () => {
   const { call } = await setup();
-  await assert.rejects(call("refrain_make_copy", { path: path.join(FIX, "sample.pro") }), /does not understand, so it is not copied/);
+  const source = path.join(FIX, "sample.pro");
+  const lacked = (file) => lib.decodePresentation(fs.readFileSync(file)).unknown.map((u) => `${u.type}#${u.field}`).sort();
+  const before = lacked(source);
+  assert.ok(before.length, "the fixture has one");
+  const copy = await call("refrain_make_copy", { path: source });
+  await call("refrain_edit_slides", { copy_id: copy.copy_id, changes: [{ slide: 1, label: "Changed" }] });
+  assert.deepEqual(lacked(copy.file), before);
 });
 
 test("words change on a copy; a new presentation is built from existing slides", { skip }, async () => {
@@ -132,7 +138,7 @@ test("words change on a copy; a new presentation is built from existing slides",
   assert.deepEqual(w.changes[0].changed.words[1], "Hello there");
   const slide = (await call("refrain_read_slide", { copy_id: copy.copy_id, slide: 1 })).slide;
   assert.equal(slide.boxes.find((b) => b.id === box.id).size, 72);
-  await assert.rejects(call("refrain_edit_boxes", { copy_id: copy.copy_id, changes: [{ box: box.id, words: "  " }] }), /give the words/);
+  await assert.rejects(call("refrain_edit_boxes", { copy_id: copy.copy_id, changes: [{ box: box.id, words: 4 }] }), /give the words/);
   await assert.rejects(call("refrain_edit_boxes", { copy_id: copy.copy_id, changes: [{ box: box.id, type_size: 72 }] }), /give the words/);
 
   const built = await call("refrain_build_from", {
@@ -164,7 +170,6 @@ test("a new presentation from a bundle carries the pictures its slides use, and 
   const built = await call("refrain_build_from", { source: { path: bundle }, name: "Supper again", slides: [{ from: supper.number }] });
   assert.deepEqual(built.media_included.sort(), ["example-bg.png", "example-qr.png"], "its QR code and its background");
   assert.deepEqual(built.media_not_included.sort(), ["example-panel.png"], "the bundle never had it");
-  await assert.rejects(call("refrain_build_from", { source: { path: path.join(FIX, "sample.probundle") }, name: "X", slides: [{ from: 1 }] }), /does not understand, so nothing is built/);
 });
 
 test("linked boxes: one showing its slide's label changes the label; one fed by anything else is refused", { skip }, async () => {
@@ -459,4 +464,77 @@ test("a theme opens only when it is ticked; an export of several is refused and 
   const manyPath = path.join(root, "all.protheme");
   fs.writeFileSync(manyPath, many);
   await assert.rejects(() => call("refrain_open", { path: manyPath }), /holds 2 themes.*Upload it in Refrain/s);
+});
+
+test("a new label covers its box in capitals, arrangements come along, and a highlight follows its words", { skip }, async () => {
+  const { call, root } = await setup();
+  const uid = (n) => ({ string: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}` });
+  const rtf = (w) => Buffer.from(`{\\rtf1\\ansi{\\fonttbl\\f0\\fnil\\fcharset0 HelveticaNeue;}\n\\pard\n\n\\f0\\fs80 \\cf2 ${w}}`, "latin1");
+  const at = (x, y, width, height) => ({ origin: { x, y }, size: { width, height } });
+  const label = { element: { uuid: uid(3), name: "Label", bounds: at(100, 900, 1600, 60), text: { rtf_data: rtf("Ruth 1:1"), attributes: { custom_attributes: [{ range: { end: 8 }, capitalization: 1 }] } } }, data_links: [{ slide_Label_Text: {} }] };
+  const bar = { element: { uuid: uid(4), name: "Highlight", bounds: at(100, 905, 220, 48), fill: { enable: true, color: { green: 1, alpha: 1 } } } };
+  const { Presentation } = lib.loadSchema();
+  const cue = { uuid: uid(1), name: "Ruth 1:1", actions: [{ uuid: uid(2), label: { text: "Ruth 1:1" }, type: 11, slide: { presentation: { base_slide: { elements: [label, bar] } } } }] };
+  const file = path.join(root, "Talk.pro");
+  fs.writeFileSync(file, Presentation.encode(Presentation.fromObject({
+    uuid: uid(9), name: "Talk", cues: [cue], cue_groups: [{ group: { uuid: uid(8), name: "Message" }, cue_identifiers: [uid(1)] }],
+    arrangements: [{ uuid: uid(7), name: "Main", group_identifiers: [uid(8), uid(8)] }], selected_arrangement: uid(7),
+  })).finish());
+
+  const built = await call("refrain_build_from", { source: { path: file }, name: "Next", slides: [{ from: 1, label: "Deuteronomy 31:6" }] });
+  assert.deepEqual(built.arrangements, ["Main"]);
+  const bytes = fs.readFileSync(built.file);
+  const doc = lib.decodePresentation(lib.readBundle(bytes).find((e) => e.name.endsWith(".pro")).data).doc;
+  assert.deepEqual([doc.arrangements[0].group_identifiers.length, doc.selected_arrangement.string], [2, doc.arrangements[0].uuid.string]);
+  const [name, highlight] = doc.cues[0].actions[0].slide.presentation.base_slide.elements;
+  assert.equal(lib.textOf(name), "Deuteronomy 31:6");
+  assert.equal(name.element.text.attributes.custom_attributes.find((c) => c.capitalization).range.end, 16, "all of the new label");
+  assert.ok(highlight.element.bounds.size.width > 300, "the highlight grew with the words");
+  assert.deepEqual(built.highlights_fitted.map((h) => [h.name, h.estimated]), [["Highlight", true]]);
+  assert.deepEqual((await call("refrain_check", { path: built.file })).findings.filter((f) => f.code === "caps-lost"), []);
+  const copy = await call("refrain_make_copy", { path: built.file });
+  await call("refrain_edit_slides", { copy_id: copy.copy_id, changes: [{ slide: 1, label_color: "#ff0000" }] });
+  assert.equal((await call("refrain_read_slide", { copy_id: copy.copy_id, slide: 1 })).slide.label_color, "#ff0000");
+});
+
+test("line breaks are fixed without changing a word", { skip }, async () => {
+  const { call, root } = await setup();
+  const uid = (n) => ({ string: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}` });
+  const words = "Come and see what the good people of the\\\nvillage have made for all of us to share";
+  const { Presentation } = lib.loadSchema();
+  const box = { element: { uuid: uid(3), name: "Text", bounds: { origin: { x: 100, y: 100 }, size: { width: 900, height: 600 } }, text: { rtf_data: Buffer.from(`{\\rtf1\\ansi{\\fonttbl\\f0\\fnil\\fcharset0 HelveticaNeue;}\n\\pard\n\n\\f0\\fs80 \\cf2 ${words}}`, "latin1"), attributes: {} } } };
+  const cue = { uuid: uid(1), name: "A", actions: [{ uuid: uid(2), type: 11, slide: { presentation: { base_slide: { elements: [box] } } } }] };
+  const file = path.join(root, "Breaks.pro");
+  fs.writeFileSync(file, Presentation.encode(Presentation.fromObject({ uuid: uid(9), name: "Breaks", cues: [cue], cue_groups: [{ group: { uuid: uid(8), name: "Message" }, cue_identifiers: [uid(1)] }] })).finish());
+  const copy = await call("refrain_make_copy", { path: file });
+  const r = await call("refrain_fix_breaks", { copy_id: copy.copy_id });
+  assert.equal(r.changed.length, 1);
+  const lines = r.changed[0].lines;
+  assert.ok(lines.length > 1 && !lines.slice(0, -1).some((l) => /\b(the|of|and|for|to)$/i.test(l)), lines.join(" | "));
+  const now = (await call("refrain_read_slide", { copy_id: copy.copy_id, slide: 1 })).slide.boxes[0].words;
+  assert.deepEqual(now.split(/\s+/), words.replace("\\\n", " ").split(/\s+/));
+  assert.match(r.estimated, /can't draw/);
+});
+
+test("a box can be emptied and filled again, lines stay apart, cut words say so, and a church's wrong characters are flagged", { skip }, async () => {
+  const { call, root } = await setup();
+  const uid = (n) => ({ string: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}` });
+  const long = "one two three four five six seven eight nine ten ".repeat(5).trim();
+  const { Presentation } = lib.loadSchema();
+  const box = { element: { uuid: uid(3), name: "Text", bounds: { origin: { x: 0, y: 0 }, size: { width: 900, height: 600 } }, text: { rtf_data: Buffer.from(`{\\rtf1\\ansi{\\fonttbl\\f0\\fnil\\fcharset0 HelveticaNeue;}\n\\pard\n\n\\f0\\fs80 \\cf2 ${long}}`, "latin1"), attributes: {} } } };
+  const cue = { uuid: uid(1), name: "A", actions: [{ uuid: uid(2), type: 11, slide: { presentation: { base_slide: { elements: [box] } } } }] };
+  const file = path.join(root, "Empty.pro");
+  fs.writeFileSync(file, Presentation.encode(Presentation.fromObject({ uuid: uid(9), name: "Empty", cues: [cue], cue_groups: [{ group: { uuid: uid(8), name: "Message" }, cue_identifiers: [uid(1)] }] })).finish());
+  assert.match((await call("refrain_open", { path: file })).slides[0].words, /\[cut here, \d+ more characters\]$/);
+  const copy = await call("refrain_make_copy", { path: file });
+  const edit = (words) => call("refrain_edit_boxes", { copy_id: copy.copy_id, changes: [{ box: uid(3).string, words }] });
+  assert.equal((await edit("")).changes[0].changed.words[1], "");
+  assert.deepEqual((await edit("foreigners\nresiding tôrāh")).changes[0].changed.words, ["", "foreigners\nresiding tôrāh"]);
+
+  const skill = path.join(root, "data", "probundle-packs", "skills", "finish");
+  fs.mkdirSync(skill, { recursive: true });
+  fs.writeFileSync(path.join(skill, "SKILL.md"), '```refrain-checks\n{"glyphs":[{"font":"HelveticaNeue","wrong":"ôî"}]}\n```\n');
+  const found = (await call("refrain_check", { copy_id: copy.copy_id })).findings.filter((f) => f.code === "wrong-glyph");
+  assert.equal(found.length, 1);
+  assert.match(found[0].message, /draws ô wrongly/);
 });

@@ -19,8 +19,11 @@ and no database: state is JSON files written atomically, in memory or on disk.
   switched on. It has its own sign-in and
   exposes a small, fixed set of routes. See [phones](phones.md#security).
 - The **MCP server** (`server/mcp/`, `npm run mcp`) is a third entry point. It
-  runs over stdio for an assistant, works only on files, and shares no state with
-  the web server.
+  runs over stdio for an assistant and works only on files. The web server shares
+  nothing with it but those files: the MCP screen (`public/claude.js`) watches
+  the staging folder (`server/drafts.js`, `server/claude-slides.js`), draws each
+  slide from `server/slide-scene.js` with `mac/helpers/refrain-slides.swift`, and
+  writes Claude's settings only on **Connect** (`server/claude-connect.js`).
 - **Refrain.app** (`mac/Refrain/`, Swift) is an optional native window onto the
   booth screens. It doesn't run the server; when Refrain isn't answering it can
   ask the Start at login job to start it.
