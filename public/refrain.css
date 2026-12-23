@@ -5443,3 +5443,97 @@ html:is([data-theme="dark"], .blackroom) #settings-tabs#settings-tabs { gap: 8px
 .pb-theme { display: flex; align-items: center; gap: 4px; min-height: 36px; border-bottom: 1px solid var(--rf-line, rgba(255, 255, 255, 0.08)); }
 .pb-theme-pick { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; cursor: pointer; }
 .pb-theme-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* --- The MCP screen (public/claude.js) ----------------------------------------
+   The dark slide view: ribbon, tiles, and the selected slide
+   large on the right. The view is dark in every theme, as ProPresenter's is, so
+   its colours are its own. Gold is the selected slide, blue the same slide as it
+   was (owner, 2026-12-22, after CC Announce's slide view). */
+.cl { display: flex; flex-direction: column; gap: 12px; }
+.cl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.cl-file { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.btn.btn-chip.cl-reveal { width: 36px; height: 36px; min-height: 36px; padding: 0; }
+.btn-chip.cl-reveal .rf-icon { width: 18px; height: 18px; }
+.btn.cl-reveal[hidden] { display: none; }
+.cl-pick { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; font-weight: 600; opacity: 0.85; }
+.cl-note { font-size: 12px; color: #f2c94c; }
+.cl-pick select { max-width: 18rem; min-width: 0; }
+.cl-grow { flex: 1 1 auto; }
+.cl-connect summary .cl-client-state { margin-left: 8px; }
+.cl-connect-body { display: flex; flex-direction: column; gap: 10px; }
+.cl-clients { list-style: none; margin: 0; padding: 0; }
+.cl-client { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 44px; padding: 6px 0; border-bottom: 1px solid var(--rf-hairline); }
+.cl-client-name { font-weight: 600; }
+.cl-client-state { font-size: 12px; color: var(--rf-muted); overflow-wrap: anywhere; }
+.cl-led-on { background: var(--rf-phosphor); }
+.cl-led-warn { background: var(--rf-fault); }
+.cl-conventions { display: flex; flex-direction: column; gap: 6px; }
+.cl-pack-list { margin: 2px 0 6px; padding-left: 16px; list-style: disc; overflow-wrap: anywhere; }
+.cl-actions { flex-wrap: wrap; display: flex; align-items: center; gap: 10px; }
+.cl-more > summary { cursor: pointer; padding: 6px 0; font-size: 13px; font-weight: 600; }
+.cl-copy { margin-bottom: 8px; }
+.cl-copy-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cl-copy pre { margin: 4px 0 0; padding: 8px; border: 1px solid var(--rf-hairline); border-radius: 6px; font: 400 11px/1.5 var(--rf-mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
+.cl-example { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; font-size: 13px; border-bottom: 1px solid var(--rf-hairline); }
+
+.cl-well { margin: 0 -0.75rem -0.75rem; background: #212121; color: #fff; }
+.cl-ribbon { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 16px; background: #2b2b2b; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+.cl-field, .cl-button { height: 36px; border: 0; border-radius: 8px; background: #3a3a3a; color: #f2c94c; font-size: 13px; font-weight: 600; }
+.cl-field { padding: 0 10px; }
+.cl-button { padding: 0 14px; cursor: pointer; }
+.cl-button:hover { background: #444; }
+.cl-button:active { background: #333; }
+.cl-field:focus-visible, .cl-button:focus-visible, .cl-size:focus-visible, .cl-tile:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.cl-size { width: 80px; accent-color: #f2c94c; }
+.cl-message { margin: 0; padding: 10px 16px; font-size: 13px; color: rgba(255, 255, 255, 0.8); }
+.cl-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 34rem); min-height: calc(100vh - 10rem); }
+.cl-grid { display: grid; grid-template-columns: repeat(var(--cl-per-row, 4), minmax(0, 1fr)); align-content: start; gap: 10px; padding: 16px; }
+.cl-group { grid-column: 1 / -1; margin: 6px 0 0; padding: 4px 8px; border-left: 4px solid transparent; background: #2b2b2b; font-size: 12px; font-weight: 700; }
+.cl-group:first-child { margin-top: 0; }
+.cl-tile { display: block; min-width: 0; padding: 0; border: 0; background: #000; color: #fff; text-align: left; cursor: pointer; outline: 1px solid rgba(255, 255, 255, 0.2); scroll-margin: 16px; }
+.cl-tile:hover { outline-color: rgba(255, 255, 255, 0.6); }
+.cl-frame { display: block; position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #000; }
+.cl-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.cl-host { display: block; position: absolute; inset: 0; }
+.cl-strip { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 6px; border-top: 3px solid transparent; font-size: 10px; font-weight: 500; line-height: 1; color: rgba(255, 255, 255, 0.7); }
+.cl-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-changed { padding: 2px 5px; border-radius: 3px; background: #38bdf8; color: #06212e; font-weight: 700; }
+.cl-alert { position: absolute; top: 4px; left: 4px; z-index: 2; width: 18px; height: 18px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8)); }
+.cl-alert svg { display: block; width: 100%; height: 100%; }
+.cl-alert-shape { fill: #f2c94c; stroke: #f2c94c; stroke-width: 2; stroke-linejoin: round; }
+.cl-alert-mark { fill: none; stroke: #2b2b2b; stroke-width: 2.4; stroke-linecap: round; }
+.cl-picked { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 16px; background: #26313a; font-size: 12px; }
+.cl-picked[hidden] { display: none; }
+.cl-picked .cl-button { height: 26px; }
+.cl-boxmark { position: absolute; z-index: 1; border: 2px dashed #fde047; background: rgba(253, 224, 71, 0.14); pointer-events: none; }
+.cl-well-slide { cursor: pointer; }
+.cl-well-slide .cl-alert { top: 8px; left: 8px; width: 26px; height: 26px; }
+.cl-off .cl-frame { opacity: 0.4; }
+.cl-tile.cl-selected, .cl-well-slide.cl-selected { outline: 3px solid #fde047; }
+.cl-tile.cl-twin { outline: 3px solid #38bdf8; }
+/* As many looks as the slide has, narrowed so they all fit the window's height. */
+.cl-stack { display: flex; flex: none; flex-direction: column; align-items: center; gap: 14px; padding: 3px; }
+.cl-well-slide { display: block; width: 100%; max-width: max(14rem, calc((100vh - 14rem - var(--cl-looks, 1) * 4rem) / var(--cl-looks, 1) * 16 / 9)); padding: 0; border: 0; background: #000; color: #fff; text-align: left; }
+.cl-well-slide .cl-frame { width: 100%; }
+button.cl-well-slide { cursor: pointer; }
+button.cl-well-slide:focus-visible { outline: 3px solid #fff; }
+.cl-well-slide.cl-twin { outline: 3px solid #38bdf8; }
+.cl-look-name { display: block; padding: 3px 8px; font-size: 10px; font-weight: 700; color: rgba(255, 255, 255, 0.65); }
+.cl-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px; padding: 4px 8px; font-size: 12px; font-weight: 600; }
+.cl-bar-group { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 7px; border-left: 3px solid transparent; }
+.cl-bar .cl-chip { margin-left: auto; }
+.cl-chip { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 5px; border-radius: 0; background: #3a3a3a; vertical-align: middle; }
+.cl-large.cl-twin { outline: 1px solid rgba(255, 255, 255, 0.4); }
+.cl-rail { display: flex; flex-direction: column; gap: 12px; align-self: start; position: sticky; top: 0; max-height: 100vh; overflow-y: auto; padding: 16px; border-left: 1px solid rgba(255, 255, 255, 0.1); background: #2b2b2b; }
+.cl-rail-top { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.cl-rail-top .cl-button { height: 32px; }
+.cl-large { flex: none; width: 100%; }
+.cl-rail-sub { font-size: 11px; font-weight: 600; color: rgba(255, 255, 255, 0.65); }
+.cl-notes { margin: 0; font-size: 12px; white-space: pre-line; color: rgba(255, 255, 255, 0.8); }
+.cl-problems { list-style: none; padding: 0; color: #f2c94c; }
+@media (max-width: 900px) {
+  .cl-columns { grid-template-columns: minmax(0, 1fr); }
+    .cl-well-slide { max-width: none; }
+  .cl-rail { order: -1; position: static; max-height: 60vh; border-left: 0; }
+  .cl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

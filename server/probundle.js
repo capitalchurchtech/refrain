@@ -19,10 +19,11 @@
  */
 import express from "express";
 import { runWorker } from "./run-worker.js";
-import { readFile, readdir, stat, mkdir } from "node:fs/promises";
+import { readFile, stat, mkdir } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { createThemeLibrary, themesDir } from "./theme-library.js";
+import { draftFile, listDrafts } from "./drafts.js";
 import { workspaceOfLibraryFile, localWorkspace, USER_WORKSPACES, pictureSource, shownCopy, pruneCache } from "./slide-pictures.js";
 
 export const PROBUNDLE_LIMITS = {
@@ -269,51 +270,20 @@ export function probundleRouter({ getConfig, updateConfig, getStatus, getProblem
     }
   });
 
-  // CLAUDE'S DRAFTS: the MCP's working copies (data/probundle-staging/copies/<id>, changed in place as
-  // the assistant works) and the bundles it built (data/probundle-staging/built). Named by id, never a
-  // path; read only here. `version` is the file's modified time, which the page checks to redraw.
-  const DRAFT_ID = /^(copy|built):([a-f0-9-]{36}|[^/\\]{1,200}\.(?:pro|probundle))$/;
-  async function draftFile(id) {
-    const m = DRAFT_ID.exec(String(id ?? ""));
-    if (!m) return null;
-    try {
-      if (m[1] === "copy") {
-        const dir = path.join(staging, "copies", m[2]);
-        const meta = JSON.parse(await readFile(path.join(dir, "copy.json"), "utf8"));
-        const file = path.join(dir, path.basename(String(meta.file ?? "")));
-        if (!/\.(pro|probundle)$/i.test(file)) return null;
-        const st = await stat(file);
-        return { id, file, name: path.basename(file).replace(/\.(pro|probundle)$/i, ""), version: st.mtimeMs, note: meta.note ?? null, changed: meta.changed ?? meta.made ?? null, from: "Claude's working copy" };
-      }
-      if (m[2].startsWith(".")) return null;
-      const file = path.join(staging, "built", m[2]);
-      const st = await stat(file);
-      return { id, file, name: m[2].replace(/\.(pro|probundle)$/i, ""), version: st.mtimeMs, note: null, changed: new Date(st.mtimeMs).toISOString(), from: "Built by Claude" };
-    } catch {
-      return null;
-    }
-  }
-
+  // CLAUDE'S DRAFTS (server/drafts.js): named by id, never a path; read only here.
   router.get("/drafts", async (_req, res) => {
-    const ids = [];
-    for (const [kind, dir] of [["copy", "copies"], ["built", "built"]]) {
-      const names = await readdir(path.join(staging, dir)).catch(() => []);
-      for (const n of names) ids.push(`${kind}:${n}`);
-    }
-    const drafts = (await Promise.all(ids.map(draftFile))).filter(Boolean);
-    drafts.sort((a, b) => b.version - a.version);
-    res.json({ drafts: drafts.slice(0, 20).map(({ file: _f, ...d }) => d) });
+    res.json({ drafts: await listDrafts(staging) });
   });
 
   router.get("/drafts/version", async (req, res) => {
-    const d = await draftFile(req.query.id);
+    const d = await draftFile(staging, req.query.id);
     if (!d) return res.status(404).json({ error: "That draft is gone." });
     res.json({ version: d.version, note: d.note, changed: d.changed });
   });
 
   router.post("/open/draft", async (req, res) => {
     if (refuseIfBusy(res)) return;
-    const d = await draftFile(req.body?.id);
+    const d = await draftFile(staging, req.body?.id);
     if (!d) return res.status(404).json({ error: "That draft is gone." });
     try {
       const s = await stat(d.file);

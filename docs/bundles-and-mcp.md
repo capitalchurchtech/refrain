@@ -84,10 +84,180 @@ ProPresenter app, so it works on a computer without ProPresenter, and it doesn't
 need Refrain's web server running. It reads `config.json` on every call, so
 changes in Settings apply straight away.
 
-### Connecting an assistant
+### The MCP screen
 
-Point your assistant at Node and `server/mcp/index.js` in your Refrain folder.
-For Claude Desktop, add this to `claude_desktop_config.json`, with your own path:
+The **MCP** key in the rail is on by default (Settings › Features › MCP). The
+screen shows the slides Claude is changing. Connecting Claude is in Settings,
+and the screen links there until something is connected.
+
+**Connect Claude.** Open **Connect Claude**, under the MCP switch on Settings ›
+Features. Press **Connect** beside Claude Code or the Claude desktop app, then
+quit that app and open it again. Connect adds one entry named `refrain` to the
+app's settings (`~/.claude.json`, or `claude_desktop_config.json`), leaves every
+other setting as it was, and keeps the old file beside it as `.before-refrain`.
+A settings file that isn't readable JSON is left alone. The entry points at the
+copy of Refrain you pressed it in, so Claude and the MCP screen see the same
+working copies. **Test the server** starts it and counts its tools. **Things to
+ask** holds a few example requests.
+
+What Claude reads from your files is sent to Anthropic.
+
+**Church pack.** **Import church pack**, under **Connect Claude**, sets up a
+computer from one zip: `conventions.json`, `skills/<name>/SKILL.md`, each
+skill's examples in `skills/<name>/files/`, and `pack.json`
+(`"format": "refrain-church-pack"`, `"version": 1`). It is unpacked into the
+church folder. A zip holding anything else, a link, or more than the size limits
+(250 MB zipped, 500 MB unpacked) is refused whole. A file it would change keeps
+the one before in a `.history` folder beside it. After importing, Refrain lists
+what arrived and which of the conventions' `fonts` and `requiredMacros` this
+computer is missing. Macros are checked only where a ProPresenter workspace can
+be read.
+
+Claude is told to start with the church's skills: the server's instructions and
+`refrain_setup_status` name them. `refrain_read_skill` gives each example's
+path, which Claude opens with `refrain_open`, reads slide by slide with
+`refrain_read_slide` and looks at with `refrain_preview_slide` (needs
+Refrain.app built on this Mac).
+
+**Line breaks and marks.** `refrain_preview_slide`, `refrain_check`, the result
+of an edit and the gold triangle on the MCP screen report, from the lines as
+drawn: a word (or very short pair) alone on a last line, a line ending on an
+article, preposition or conjunction, a break at a hyphen or inside a scripture
+reference or what looks like a name, and very uneven lines. The rules are
+English and are judgement calls: a name is guessed from its capitals. All of it
+needs Refrain.app built on the Mac.
+
+A church can also say where a small picture, such as a quotation mark, belongs.
+Put this block in any skill's `SKILL.md` (sizes in slide pixels):
+
+````
+```refrain-checks
+{"marks": [{"picture": "quote", "gap": 40, "tolerance": 8}]}
+```
+````
+
+`picture` is part of the picture box's name or file. `gap` runs from the bottom
+of what is visible in it to the top of the capitals on the words' first line,
+and its visible left edge should meet the first letter. `from_width` and
+`to_width` limit a rule to marks of that visible width, and `from_cap` and
+`to_cap` to words whose capitals are that tall. The first rule that matches is
+used. The finding gives the x and y to move it to.
+
+The same block can name two group prefixes whose groups must hold the same
+slides in the same order (`"twins": [["(FS)", "(T)"]]`), and a quotation rule
+(`"quotes"`): from `long_from_lines` drawn lines on the first of the pair, the
+long layout, else the short one, told apart by the height of the capitals
+(`full.short_from_cap`, `full.short_cap`, `full.short_width`,
+`thirds.short_from_cap`).
+
+A slide one of the pair has on purpose is named in `twin_only`
+(`[{"group": "(T)", "labels": ["Verse"], "square_picture_from": 600}]`): in a
+group of that prefix, under one of those labels, with a square picture at least
+that wide. It is left out of pairing and of the count.
+
+**Fixing breaks.** `refrain_fix_breaks` moves typed line breaks on a working
+copy so the rules above hold, without changing a word or a style, then moves the
+highlight bars and marks to match, and lists what it could not fix. Changing a
+box's words or a slide's label also resizes the highlight bar behind them. A
+presentation built from another keeps its arrangements. Check also reports words
+that are cut off, run past their highlight, or use a character their font lacks.
+On a computer that can't draw slides, breaks and highlight widths come from
+estimated widths (Refrain says so), marks are not moved, and check reports that
+it could not look.
+
+**The whole deck.** `refrain_contact_sheet` shows numbered slides, up to 42 to a
+picture. It needs Refrain.app built on this Mac.
+
+**Characters a font gets wrong.** Refrain flags a character a font lacks. Where a
+font claims a character and draws it wrongly, name it in the church folder's
+`refrain-checks` block, using the font's own name:
+
+```json
+{ "glyphs": [{ "font": "ExampleFont-Italic", "wrong": "ôî" }] }
+```
+
+This reads each box's main font, not a second font used for part of its words.
+
+`words: ""` empties a box. Check lists what to act on under findings, and sums up
+unnamed boxes, object order and unread fields under housekeeping.
+
+**Pictures and copied slides.** `refrain_edit_boxes` replaces the picture in a
+box from a file on this computer and crops it to the box's shape with
+ProPresenter's own crop, so nothing is stretched (`picture_fit`,
+`picture_focus`). `refrain_edit_slides` `insert` copies a slide in from another
+presentation or bundle, such as a skill's example, with its pictures. Refrain
+downloads nothing: the assistant supplies the file.
+
+**Conventions.** Under **Connect Claude** you can paste a conventions file: how
+your church names its groups, looks and arrangements, which macros particular
+slides carry, and rules in words. It is JSON with
+`"format": "refrain-conventions"` and `"version": 1`, up to 256 KB, exported by
+whatever builds your files. **Save** keeps it as `conventions.json` in the
+church folder (the packs folder), the one before it as
+`conventions.previous.json`, and **Remove** sets it aside as
+`conventions.removed.json`. Claude reads it with `refrain_read_conventions`,
+and what it reads is sent to Anthropic. The preview uses its group names to find
+a slide's twin when they match the file; otherwise it matches as below.
+
+**Preview.** When Claude makes or builds a presentation, its slides appear here
+and are redrawn a couple of seconds after each change, keeping the slide you
+have selected.
+
+- **File**, beside the screen's title, picks a working copy or built file, or
+  **Follow Claude's latest change**. **Show file in Finder** sits with it.
+- **Item** lists the playlist the presentation was copied from, its items in
+  order under its headers, read from that `.proplaylist` file. One that has no
+  working copy is shown as it is in the file and is not changed. A presentation
+  opened on its own, or built by Claude, is the only item. Playlists in
+  ProPresenter's own library are not listed here.
+- Slides sit under their group's name and colour. The **Arrangement** menu
+  starts on the arrangement that plays (the playlist item's, else the one the
+  file has selected) and offers **Master** (every slide, by group). A repeated group
+  shows again. Slide numbers are always the file's, the ones Claude uses.
+  Backgrounds carried from an earlier slide follow the file's order.
+- The large picture sits beside the grid. Arrow keys step through the slides.
+- Changed and new slides are marked, and the selected one shows **As it was**.
+- A box whose words are cut off, a missing font and a missing picture put a
+  gold triangle at the slide's top left, and are named under the large picture.
+- To tell Claude which one you mean, click a slide, or **Cmd-click** a box on
+  the large picture (Cmd-click more to add; Ctrl-click on Windows). A line above
+  the slides shows what is selected, with **Clear**; Escape clears too. Then
+  say "this one is cut off": Claude reads the selection with
+  `refrain_get_selection`. It stops being given after 30 minutes, or once the
+  file changes while the screen is closed. Cmd-click also copies a one-line
+  reference with the ids, to paste into any chat.
+- **Show file in Finder** finds the file to import with ProPresenter's
+  File › Import.
+
+Under the large picture, a strip names the slide's group and its label, on the
+label's ProPresenter colour; the tiles carry the label the same way.
+
+**The same slide in another look.** Where a file holds each slide more than once
+(full screen and lower thirds, or one card per service), the selected slide is
+outlined gold and its twins blue. The large pictures of every look are stacked
+in the file's order, each with its look's name, and clicking a blue one selects
+it. Such a file opens on **Master** (every slide, by group). The looks are the
+arrangements that share no group, or else groups tagged in brackets such as
+`(A) Talk` and `(B) Talk`. Slides pair by label; where a label repeats, by their
+words, or by position when both looks have it the same number of times. A slide
+with no sure match has no twin and shows one preview. Twins are found within one
+presentation, not across presentations in a playlist.
+
+#### How close the preview is
+
+The pictures are drawn by a small Swift tool using macOS's own text system,
+which ProPresenter is built on. It is built with Refrain.app
+(`scripts/build-mac-app.command`). Without it the screen falls back to the
+drawing Bundles uses, and says so. The preview has **not yet been compared with
+ProPresenter side by side**, so import and look before you rely on it. It does
+not show Looks, transitions, props, anything a macro changes, or video beyond
+the first frame, and a font this computer doesn't have is substituted.
+Shrink-to-fit text may differ slightly in size.
+
+### Connecting by hand
+
+**Connect by hand**, under **Connect Claude** in Settings, gives both of these with your own paths.
+For the Claude desktop app, add this to `claude_desktop_config.json`:
 
 ```json
 {
@@ -100,10 +270,10 @@ For Claude Desktop, add this to `claude_desktop_config.json`, with your own path
 }
 ```
 
-For Claude Code, run this in any folder:
+For Claude Code, run this:
 
 ```bash
-claude mcp add refrain -- node ~/Refrain/server/mcp/index.js
+claude mcp add --scope user refrain -- node ~/Refrain/server/mcp/index.js
 ```
 
 If Node isn't on the assistant's path, give the full path to `node` instead.
@@ -127,8 +297,9 @@ If Node isn't on the assistant's path, give the full path to `node` instead.
   whose previous version is kept in `.history`.
 - It never writes to ProPresenter's library or workspace. You bring the result in
   with ProPresenter's File › Import.
-- A file holding fields the reader doesn't understand can be read but not copied
-  for changing.
+- A file holding fields the reader doesn't understand is copied for changing only
+  when Refrain can show that rewriting it loses nothing. Otherwise it can be
+  read but not changed.
 - Unlike the Bundles screen, it doesn't check whether something is live. It works
   on files, so it never touches the screens.
 
@@ -139,6 +310,7 @@ If Node isn't on the assistant's path, give the full path to `node` instead.
 | `refrain_setup_status` | Reads | What is set up, what is missing, and the setting that fixes each |
 | `refrain_open` | Reads | A presentation, bundle, theme or playlist, slide by slide; `inside` opens a presentation a playlist carries |
 | `refrain_read_slide` | Reads | One slide in full: boxes, words, fonts, media, macros, actions |
+| `refrain_preview_slide` | Reads | A picture of one slide, with words that are cut off and fonts or pictures that are missing. Needs the Swift tool above |
 | `refrain_check` | Reads | What will go wrong on import, plus boxes with no name or a shared name |
 | `refrain_make_copy` | Writes | A working copy to change |
 | `refrain_edit_boxes` | Writes | Box changes on a working copy: words, font, size, colour, alignment, spacing, position, rotation, fill, outline, shadow, hidden, locked, order |
