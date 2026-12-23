@@ -410,11 +410,15 @@ export async function editBoxesTool(args, env) {
       changed.name = [before, el.name];
     }
     if (c.words !== undefined || c.type_size !== undefined) {
-      if (typeof c.words !== "string") throw new Error(`${at}: give the words (**double asterisks** for bold, "" to empty the box), with a type_size if it should change. Nothing was saved.`);
+      if (c.words !== undefined && typeof c.words !== "string") throw new Error(`${at}: give the words (**double asterisks** for bold, "" to empty the box), with a type_size if it should change. Nothing was saved.`);
       if (!el.text?.rtf_data) throw new Error(`${at}: the box "${el.name || c.box}" holds no words to replace. Nothing was saved.`);
       if (c.type_size !== undefined && !(NUMBER(c.type_size) && c.type_size >= 4 && c.type_size <= 1000)) throw new Error(`${at}: type_size is points, from 4 to 1000. Nothing was saved.`);
-      const label = labelLinked(p, hit, `${at}: `);
       const written = () => p.readableText(Buffer.from(el.text.rtf_data).toString("latin1"));
+      if (c.words === undefined) {
+        resize(p, el, c.type_size);
+        changed.type_size = c.type_size;
+      } else {
+      const label = labelLinked(p, hit, `${at}: `);
       const before = label ? label.text : written();
       const words = c.words.trim() ? c.words : "";
       if (!words) keepFont(p, el);
@@ -422,6 +426,7 @@ export async function editBoxesTool(args, env) {
       if (label) changed.label = [before, label.set(cleanLabel(plainWords(words)))];
       else changed.words = [before, written()];
       if (c.type_size !== undefined) changed.type_size = c.type_size;
+      }
     }
     const move = ["x", "y", "width", "height"].filter((k) => c[k] !== undefined);
     if (move.length) {
@@ -494,6 +499,16 @@ function listWithIndent(p, spec, hit, d) {
 }
 
 /** New words for a copied slide's boxes, found by the ids they had on the original, and its label. */
+/** A new type size over the same words, each run keeping its face, weight and colour. */
+function resize(p, el, size) {
+  const t = el.text;
+  t.rtf_data = Buffer.from(Buffer.from(t.rtf_data).toString("latin1").replace(/\\fs\d+/g, `\\fs${Math.round(size * 2)}`), "latin1");
+  if (t.attributes?.font) t.attributes.font = { ...t.attributes.font, size };
+  for (const c of t.attributes?.custom_attributes ?? []) {
+    if (c._unknown_12?.length) c._unknown_12 = [p.writeRangeFont({ ...p.readRangeFont(c._unknown_12[0]), size })];
+  }
+}
+
 /** An emptied box has no styled words left to take the face from, so the face is noted on the box. */
 function keepFont(p, el) {
   const raw = (el.text.attributes?.custom_attributes ?? []).find((c) => c._unknown_12?.length)?._unknown_12[0];
@@ -869,7 +884,7 @@ function rewordedSlides(p, original, d) {
   return [...words(d.doc)].filter(([id, v]) => before.has(id) && before.get(id) !== v).map(([id]) => [id, id]);
 }
 
-const BREAK_CODES = new Set(["weak-ending", "orphan", "uneven", "hyphen-break", "split-reference", "split-name"]);
+const BREAK_CODES = new Set(["split-phrase", "weak-ending", "orphan", "uneven", "hyphen-break", "split-reference", "split-name"]);
 
 /**
  * Better line breaks across a working copy without changing a word: typed breaks moved, the quote mark
@@ -888,9 +903,11 @@ export async function fixBreaksTool(args, env) {
   const number = new Map(listed.map((s) => [s.id, s.number]));
 
   const { lineFindings, loadChecks, markFindings, hiddenBoxes } = await import("../typography.js");
-  const { rebreakBox, barFindings } = await import("../breaks.js");
+  const { rebreakBox, barFindings, heldBreaks } = await import("../breaks.js");
   const { churchFolder } = await import("./context-tools.js");
-  const bad = (lines) => lineFindings(lines).filter((f) => BREAK_CODES.has(f.code)).length;
+  const checks = loadChecks(churchFolder(env.config ?? {}, env.root));
+  const broken = (lines) => lineFindings(lines, checks.keep).filter((f) => BREAK_CODES.has(f.code));
+  const bad = (lines) => broken(lines).length;
   const estimatedRows = (e, b, rtf) => {
     const rows = p.readableText(rtf).split("\n");
     return rows.map((text) => ({ text, width: estimate(p, text, b) }));
@@ -914,13 +931,13 @@ export async function fixBreaksTool(args, env) {
       const k = drawnBox ? Math.min(1.4, Math.max(0.7, drawnBox.lines.reduce((n, l) => n + (l.width ?? 0), 0) / (drawnBox.lines.reduce((n, l) => n + estimate(p, l.text, box), 0) || 1))) : 1;
       const margins = (t.margins?.left ?? 0) + (t.margins?.right ?? 0);
       const pitch = box.size * 1.2 * Math.max(1, t.attributes?.paragraph_style?.line_height_multiple || 1);
-      tried.push({ slide, box, wrapper, rtf, was: lines, long, k, safeLines: Math.floor(box.h / (pitch * 1.12)), max: (box.w - 10 - margins) * (drawnBox ? 1 : 0.92), maxLines: Math.max(lines.length, Math.floor(box.h / pitch)) });
+      tried.push({ slide, box, wrapper, rtf, was: lines, hold: heldBreaks(p.readableText(rtf), lines, broken(lines)), long, k, safeLines: Math.floor(box.h / (pitch * 1.12)), max: (box.w - 10 - margins) * (drawnBox ? 1 : 0.92), maxLines: Math.max(lines.length, Math.floor(box.h / pitch)) });
     }
   }
 
   const apply = (c, narrow) => {
     const text = p.readableText(c.rtf);
-    const next = rebreakBox(c.rtf, text, { widthOf: (w) => estimate(p, w, c.box) * c.k, max: c.max * narrow, maxLines: c.maxLines, extra: canDraw ? 2 : 1 });
+    const next = rebreakBox(c.rtf, text, { widthOf: (w) => estimate(p, w, c.box) * c.k, max: c.max * narrow, maxLines: c.maxLines, extra: canDraw ? 2 : 1, keep: checks.keep, hold: c.hold });
     c.wrapper.element.text.rtf_data = Buffer.from(next ?? c.rtf, "latin1");
     return next && next !== c.rtf;
   };
@@ -949,7 +966,6 @@ export async function fixBreaksTool(args, env) {
 
   // Then what hangs off the words: the highlight bars, and the quote mark.
   const highlights = await fitBars(p, env, src, original, d, rewordedSlides(p, original, d).filter(([id]) => ids.includes(id)));
-  const checks = loadChecks(churchFolder(env.config ?? {}, env.root));
   const marks = [];
   const now = await measured(p, env, src, d, ids);
   for (const slide of now) {
@@ -967,20 +983,27 @@ export async function fixBreaksTool(args, env) {
   }
 
   // What is left is read from the finished slides, by the same rules the check uses, so this and the
-  // layout of the result always agree: boxes that were never tried are in it too.
-  const notFixed = (await measured(p, env, src, d, ids)).flatMap((slide) => {
+  // layout of the result always agree: boxes that were never tried are in it too. A box is listed once,
+  // as changed or as not fixed, with its lines as they are now.
+  const finished = await measured(p, env, src, d, ids);
+  const key = (slide, box) => `${slide}:${box}`;
+  const rewritten = new Set(kept.map((c) => key(c.slide.id, c.box.id)));
+  const notFixed = finished.flatMap((slide) => {
     const hidden = hiddenBoxes(slide.boxes);
     return slide.texts.filter((t) => !hidden.has(t.id)).flatMap((t) => {
       if (!slide.drawn && !tried.some((c) => c.box.id === t.id && c.slide.id === slide.id)) return [];
-      const why = lineFindings(t.lines).filter((f) => BREAK_CODES.has(f.code));
+      const why = broken(t.lines);
       const tooLong = !slide.drawn && tried.some((c) => c.box.id === t.id && c.slide.id === slide.id && c.long && !c.best);
       if (!why.length && !tooLong) return [];
-      return [{ slide: number.get(slide.id), box: t.id, lines: t.lines.map((l) => l.text), why: why.length ? why.map((f) => f.message) : ["May be too long for its box; it couldn't be drawn to see."] }];
+      return [{ slide: number.get(slide.id), box: t.id, lines: t.lines.map((l) => l.text), ...(rewritten.has(key(slide.id, t.id)) ? { changed: true } : {}), why: why.length ? why.map((f) => f.message) : ["May be too long for its box; it couldn't be drawn to see."] }];
     });
   });
-
-  const changed = kept.map((c) => ({ slide: number.get(c.slide.id), box: c.box.id, lines: p.readableText(Buffer.from(c.wrapper.element.text.rtf_data).toString("latin1")).split("\n") }));
-  if (changed.length || marks.length || highlights.length) await saveCopy(src, d, changeNote(changed.map((c) => c.slide), ["line breaks"]));
+  const left = new Set(notFixed.map((n) => key(n.slide, n.box)));
+  const changed = kept.filter((c) => !left.has(key(number.get(c.slide.id), c.box.id))).map((c) => ({
+    slide: number.get(c.slide.id), box: c.box.id,
+    lines: finished.find((s) => s.id === c.slide.id).texts.find((t) => t.id === c.box.id).lines.map((l) => l.text),
+  }));
+  if (kept.length || marks.length || highlights.length) await saveCopy(src, d, changeNote(kept.map((c) => number.get(c.slide.id)), ["line breaks"]));
   return {
     copy_id: args.copy_id, file: src.where, changed, marks_moved: marks, highlights_fitted: highlights,
     not_fixed: notFixed,

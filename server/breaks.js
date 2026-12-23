@@ -81,7 +81,7 @@ const isAddress = (w) => /^\S+(@|\.[a-z]{2,}(\/|$))\S*$/i.test(w);
  * Where to break one paragraph. `words` and their `widths`, the `space` width and the box's `max`.
  * @returns {number[]} indexes of the words a break follows
  */
-export function breakParagraph(words, widths, space, max, maxLines = 99, extra = 2) {
+export function breakParagraph(words, widths, space, max, maxLines = 99, extra = 2, keep = []) {
   const n = words.length;
   const width = (i, j) => widths.slice(i, j + 1).reduce((a, b) => a + b, 0) + space * (j - i);
   let fewest = 1;
@@ -114,8 +114,12 @@ export function breakParagraph(words, widths, space, max, maxLines = 99, extra =
           if (!rest) continue;
           const next = text(j + 1, rest.ends[0]);
           // The same rules the check uses, asked of these two lines.
-          const bad = lineFindings([{ text: text(i, j), width: w }, { text: next, width: w }]).some((f) => f.line === 1 && f.code !== "uneven" && f.code !== "orphan");
-          cost += (bad ? 1000 : 0) + rest.cost;
+          const bad = lineFindings([{ text: text(i, j), width: w }, { text: next, width: w }], keep).some((f) => f.line === 1 && f.code !== "uneven" && f.code !== "orphan");
+          // "who live / by" breaks no rule, but reads better whole.
+          const loose = /\b(who|which|that) \S+$/i.test(text(i, j)) && /^(by|in|with|to|for|from|on|of)\b/i.test(next);
+          // Nor is "you / will" wrong, but the two belong on one line.
+          const parted = /\b(I|you|we|they|he|she|it)$/.test(text(i, j)) && /^(will|would|shall|should|can|could|may|might|must)\b/.test(next);
+          cost += (bad ? 1000 : 0) + (loose || parted ? 20 : 0) + rest.cost;
         }
         if (!found || cost < found.cost) found = { cost, ends: [j, ...(left === 1 ? [] : from(j + 1, left - 1).ends)] };
       }
@@ -133,12 +137,12 @@ export function breakParagraph(words, widths, space, max, maxLines = 99, extra =
  * line, a break after a finished sentence, and a break beside a web or email address stay.
  * @returns {string | null} the new RTF, or null when the words can't be matched to it safely
  */
-export function rebreakBox(rtf, text, { widthOf, max, maxLines, extra }) {
+export function rebreakBox(rtf, text, { widthOf, max, maxLines, extra, keep, hold = new Set() }) {
   const words = text.split(/\s+/).filter(Boolean);
   const { gaps, words: found } = rtfGaps(rtf);
   if (found !== words.length || words.length < 2 || words.length > 300) return null;
   const seps = text.trim().split(/\S+/).slice(1, -1);
-  const fixed = (i) => gaps[i].parts !== 1 || /\n\s*\n/.test(seps[i])
+  const fixed = (i) => hold.has(i) || gaps[i].parts !== 1 || /\n\s*\n/.test(seps[i])
     || (seps[i].includes("\n") && (/[.!?:]["'”’)]*$/.test(words[i]) || isAddress(words[i]) || isAddress(words[i + 1])));
   const after = new Set();
   const space = widthOf(" ");
@@ -147,10 +151,28 @@ export function rebreakBox(rtf, text, { widthOf, max, maxLines, extra }) {
     const last = i === words.length - 1;
     if (!last && !fixed(i)) continue;
     const part = words.slice(start, i + 1);
-    for (const e of breakParagraph(part, part.map(widthOf), space, max, maxLines, extra)) after.add(start + e);
+    for (const e of breakParagraph(part, part.map(widthOf), space, max, maxLines, extra, keep)) after.add(start + e);
     start = i + 1;
   }
   return rebreak(rtf, after, (i) => !fixed(i));
+}
+
+/**
+ * The typed breaks nothing is wrong with, as indexes of the word each follows: they are the person's
+ * and stay. `lines` are the box's lines as read or drawn, `found` what lineFindings says of them.
+ */
+export function heldBreaks(text, lines, found) {
+  const at = (n) => lines.slice(0, n).reduce((sum, l) => sum + l.text.replace(/\s+/g, "").length, 0);
+  // A finding names a line; the breaks at fault are the ones that made it.
+  const faulted = new Set(found.flatMap((f) => (f.code === "orphan" ? [at(f.line - 1)] : f.code === "uneven" ? [at(f.line - 1), at(f.line)] : [at(f.line)])));
+  const parts = text.trim().split(/(\s+)/);
+  const held = new Set();
+  let letters = 0;
+  for (let i = 0; i + 1 < parts.length; i += 2) {
+    letters += parts[i].length;
+    if (parts[i + 1].includes("\n") && !faulted.has(letters)) held.add(i / 2);
+  }
+  return held;
 }
 
 // MARK: highlight bars
@@ -170,15 +192,26 @@ export function lineBehind(bar, texts) {
   return null;
 }
 
-/** Words that run past the end of the bar behind them. */
+/** Words that carry on below a bar, on a line with no highlight of its own. */
+function wrapped(bars, texts) {
+  const under = (l) => bars.some((b) => Math.min(b.y + b.h, l.baseline) - Math.max(b.y, l.top) >= (l.baseline - l.top) * 0.6 && b.x < l.left + l.width && b.x + b.w > l.left);
+  return bars.flatMap((bar) => {
+    const hit = lineBehind(bar, texts);
+    const next = hit?.box.lines[hit.index + 1];
+    if (!next?.text || under(next)) return [];
+    return [{ code: "outside-highlight", box: bar.id, name: bar.name, message: `"${next.text}" wraps below the highlight behind "${hit.line.text}": widen the box so it stays on one line, or make highlight ${bar.id} taller.` }];
+  });
+}
+
+/** Words that run past, or wrap below, the bar behind them. */
 export function barFindings(boxes, texts) {
-  return barsOf(boxes).flatMap((bar) => {
+  return [...wrapped(barsOf(boxes), texts), ...barsOf(boxes).flatMap((bar) => {
     const hit = lineBehind(bar, texts);
     if (!hit) return [];
     const past = hit.line.left + hit.line.width - (bar.x + bar.w);
     if (past <= 8) return [];
     return [{ code: "outside-highlight", box: bar.id, name: bar.name, message: `"${hit.line.text}" runs ${Math.round(past)}px past the highlight behind it: widen the highlight (box ${bar.id}) to ${Math.round(bar.w + past + Math.max(4, hit.line.left - bar.x))}.` }];
-  });
+  })];
 }
 
 /**
