@@ -173,7 +173,8 @@ on top of ProPresenter (Window › Keep on Top, ⌥⌘T), opens outside links in
 browser, saves downloads to Downloads, and turns the browser's confirm and file
 dialogs into Mac sheets. It does not run Refrain itself, so keep Start at login
 on. When Refrain isn't answering it says so, offers **Start Refrain** (which
-needs Start at login), and comes back on its own once Refrain is up.
+needs Start at login), and comes back on its own once Refrain is up. Building it also builds the
+small tool that draws the MCP screen's [slide preview](bundles-and-mcp.md#the-mcp-screen).
 
 Build it by double-clicking `scripts/build-mac-app.command`. It needs Apple's
 free Command Line Tools (`xcode-select --install`) and macOS 12 or later, and

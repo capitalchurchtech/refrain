@@ -50,7 +50,8 @@ a paste-and-split helper), Scripture (Bible Gateway and Blue Letter Bible links,
 and the same splitter), Image Crop (a drop folder that crops to every size you
 need), QR Codes (made on your own machine), Arrangement tracking (compare what
 you ran with what your planning system planned), and Bundles (open and check
-ProPresenter files).
+ProPresenter files). The **MCP** screen connects Claude and shows the slides it
+changes.
 
 **Quality Control.** Pick a playlist and Refrain lists likely typos, dates that
 have passed and media that isn't on this Mac, slide by slide.
@@ -76,7 +77,8 @@ Built and tested, but not yet proven in a real service:
 
 - **Refrain.app**, the optional native Mac window.
 - **Bundles** and the **MCP server** for assistants. Nothing an assistant edits
-  has yet been imported into ProPresenter and checked by eye. The script builder
+  has yet been imported into ProPresenter and checked by eye, and the MCP
+  screen's slide preview has not been compared with ProPresenter. The script builder
   places a reused title slide for you but not a reused verse or logo slide.
 - **The service feed** and **staff requests** have only been run against a test
   server. The announcement app on the other end is not built yet.
@@ -160,6 +162,9 @@ others:
   arrangement tracking, your own mail server for the day summary, and your own
   announcement server for the service feed (the **Settings › More › Telemetry** tab,
   which is a feed to your church's server, not to this project).
+- **Claude**, only if you connect it in Settings › Features or by hand. Claude starts
+  Refrain's MCP server on this computer, and what it reads from your files is
+  sent to Anthropic by Claude, not by Refrain.
 
 Scripture and Lyrics open links in your browser; Refrain never fetches those
 pages itself. Logs and diagnostics stay in the Refrain folder (unless you turn
