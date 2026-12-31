@@ -528,10 +528,11 @@ function coverCapitals(p, wrapper) {
  * The boxes that show a slide's label keep a copy of its words with their styling, as long as the old
  * label: written again, so capitals and font cover all of the new one.
  */
-function relabel(p, cue, label) {
+function relabel(p, cue, label, written = new Set()) {
   if (!label) return;
   for (const x of p.elementsOf({ cues: [cue] })) {
-    if (p.showsOwnLabel(x.wrapper) && x.element.text?.rtf_data) p.setText({ element: x.element }, [{ text: label, bold: false }]);
+    // A box just given words has them, with their styling, already.
+    if (!written.has(x.element) && p.showsOwnLabel(x.wrapper) && x.element.text?.rtf_data) p.setText({ element: x.element }, [{ text: label, bold: false }]);
   }
 }
 
@@ -539,6 +540,7 @@ function newWords(p, copy, before, want, at, number) {
   // Copies keep the order of everything, so a box is found in the copy where it was in the original.
   const after = p.elementsOf({ cues: [copy] });
   let labelFromWords = null;
+  const written = new Set();
   for (const [boxId, words] of Object.entries(want.words ?? {})) {
     const k = before.findIndex((x) => x.element.uuid?.string === boxId);
     if (k < 0) throw new Error(`${at}: slide ${number} has no box ${boxId}.`);
@@ -546,6 +548,7 @@ function newWords(p, copy, before, want, at, number) {
     // A box showing its slide's label takes its new words as the label.
     if (labelLinked(p, after[k], `${at}: `)) labelFromWords = plainWords(words);
     p.setText({ element: after[k].element }, p.markdownRuns(words));
+    written.add(after[k].element);
   }
   if (typeof want.label === "string" && labelFromWords !== null && cleanLabel(want.label) !== cleanLabel(labelFromWords)) {
     throw new Error(`${at}: a box on it shows the slide label, so its words and the label must be the same ("${labelFromWords}" and "${want.label}"). Give one of them.`);
@@ -554,7 +557,7 @@ function newWords(p, copy, before, want, at, number) {
   if (label !== null) {
     copy.name = cleanLabel(label);
     for (const a of copy.actions ?? []) if (a.slide) a.label = { ...(a.label ?? {}), text: copy.name };
-    relabel(p, copy, copy.name);
+    relabel(p, copy, copy.name, written);
   }
 }
 
@@ -619,9 +622,17 @@ export async function buildFromTool(args, env) {
   // Arrangements come too: each group by its name, as far as the new presentation has it.
   const dropped = [];
   if (!theme) {
-    const nameOf = new Map((d.doc.cue_groups ?? []).map((g) => [g.group?.uuid?.string, g.group?.name]));
+    const from = (d.doc.cue_groups ?? []).map((g) => ({ id: g.group?.uuid?.string, name: g.group?.name }));
+    // Groups that share a name are told apart by their order, when there are as many of them as before.
+    const become = (u) => {
+      const was = from.find((g) => g.id === u.string);
+      if (!was) return [];
+      const alike = from.filter((g) => g.name === was.name);
+      const made = doc.cue_groups.filter((g) => g.group.name === was.name);
+      return alike.length > 1 && made.length === alike.length ? [made[alike.indexOf(was)]] : made;
+    };
     for (const a of d.doc.arrangements ?? []) {
-      const ids = (a.group_identifiers ?? []).flatMap((u) => doc.cue_groups.filter((g) => g.group.name === nameOf.get(u.string)).map((g) => ({ string: g.group.uuid.string })));
+      const ids = (a.group_identifiers ?? []).flatMap((u) => become(u).map((g) => ({ string: g.group.uuid.string })));
       if (!ids.length) { dropped.push(a.name); continue; }
       const made = { uuid: p.uuid(), name: a.name, group_identifiers: ids };
       doc.arrangements.push(made);
@@ -760,8 +771,9 @@ async function insertSlide(p, d, env, want, listed, at) {
   const groups = (d.doc.cue_groups ??= []);
   const groupOf = (id) => groups.find((g) => (g.cue_identifiers ?? []).some((u) => u.string === id));
   const after = want.after === undefined ? null : pickSlide(listed, want.after);
-  const name = cleanLabel(want.group ?? "") || (after ? null : pick.group);
-  let group = name ? groups.find((g) => g.group?.name === name) : groupOf(after.id);
+  const name = cleanLabel(want.group ?? "") || (after ? null : pick.group ?? "");
+  // With nothing to go after, a slide from an unnamed group joins the unnamed one.
+  let group = name || !after ? groups.find((g) => (g.group?.name ?? "") === name) : groupOf(after.id);
   if (!group) {
     const color = other.doc.cue_groups?.find((g) => g.group?.name === name)?.group?.color;
     group = { group: { uuid: p.uuid(), name, ...(color ? { color } : {}) }, cue_identifiers: [] };
@@ -837,7 +849,8 @@ function place(wrapper, { x, y, width, height }) {
 
 /**
  * The highlight bars behind changed words follow them, keeping the padding they had. `pairs` are
- * [slide id before, slide id now]; a copy keeps the order of its boxes, so they are matched by place.
+ * [slide id before, slide id now]. Boxes are matched by id; a fresh copy has new ids but keeps the
+ * order, so there they are matched by place.
  */
 async function fitBars(p, env, src, original, d, pairs) {
   if (!pairs.length) return [];
@@ -847,11 +860,13 @@ async function fitBars(p, env, src, original, d, pairs) {
   const fitted = [];
   for (const [n, was] of old.entries()) {
     const slide = now[n];
+    const copied = !slide.boxes.some((b) => was.boxes.some((x) => x.id === b.id));
+    const same = (box) => (copied ? was.boxes.findIndex((b) => b.id === box.id) : slide.boxes.findIndex((b) => b.id === box.id));
     for (const bar of barsOf(was.boxes)) {
       const hit = was.drawn ? lineBehind(bar, was.texts) : boxAround(bar, was);
       if (!hit) continue;
-      const at = was.boxes.findIndex((b) => b.id === bar.id);
-      const textAt = was.boxes.findIndex((b) => b.id === hit.box.id);
+      const at = same(bar);
+      const textAt = same(hit.box);
       const words = slide.texts.find((t) => t.id === slide.boxes[textAt]?.id);
       const line = words?.lines[hit.index]?.text ? words.lines[hit.index] : words?.lines.find((l) => l.text);
       if (!line || !slide.wrappers[at] || line.text === hit.line.text) continue;
@@ -880,7 +895,7 @@ function boxAround(bar, slide) {
 /** The slides whose words are not what they were. */
 function rewordedSlides(p, original, d) {
   const words = (doc) => new Map(p.toModel(doc).groups.flatMap((g) => g.slides.map((x) => [x.uuid, JSON.stringify([x.label, x.elements.map((e) => [e.text, e.fontSize, e.caps])])])));
-  const before = words(original);
+  const before = words(original.doc);
   return [...words(d.doc)].filter(([id, v]) => before.has(id) && before.get(id) !== v).map(([id]) => [id, id]);
 }
 

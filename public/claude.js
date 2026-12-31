@@ -338,10 +338,10 @@ export function initClaude() {
   function paintRail() {
     const rail = $("#cl-rail");
     const s = current();
-    // Every look of this slide, in the file's order of looks; a slide with no twin is alone.
-    const looks = s.twins ? state.deck.lanes.map((name, i) => ({ name: name || "No name", slide: i === s.lane ? s : slides().find((x) => x.id === s.twins[i]) })).filter((l) => l.slide) : [{ name: "", slide: s }];
     for (const host of rail.querySelectorAll(".cl-host")) unwatch(host);
     if (!s) { rail.innerHTML = ""; return; }
+    // Every look of this slide, in the file's order of looks; a slide with no twin is alone.
+    const looks = s.twins ? state.deck.lanes.map((name, i) => ({ name: name || "No name", slide: i === s.lane ? s : slides().find((x) => x.id === s.twins[i]) })).filter((l) => l.slide) : [{ name: "", slide: s }];
     const list = warnings(s);
     const original = s.changed && !s.added;
     rail.innerHTML = `
