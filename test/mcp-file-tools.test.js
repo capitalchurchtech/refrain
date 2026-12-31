@@ -9,6 +9,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { autoPlan } from "./mcp-plan-helper.js";
 import { createMcpServer } from "../server/mcp/server.js";
 import { openablePath, forbiddenReason } from "../server/mcp/paths.js";
 import { createThemeLibrary, themesDir } from "../server/theme-library.js";
@@ -24,7 +25,7 @@ async function setup() {
   // Bundles off: the general tools must not need it.
   // No ProPresenter workspace: these tests must not read this computer's.
   const server = createMcpServer({ root, staging, getConfig: () => ({ features: { probundle: false } }), userWorkspaces: path.join(root, "no-propresenter"), slidesHelper: () => null }); // no drawing: the same on every computer
-  const client = new Client({ name: "test", version: "1" });
+  const client = autoPlan(new Client({ name: "test", version: "1" }));
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(a), client.connect(b)]);
   await client.listTools();

@@ -9,6 +9,7 @@
  * ProPresenter's database. A document with fields the reader does not understand can be read but not copied
  * for changing, so nothing in it is quietly lost.
  */
+import { compatOf } from "./compat.js";
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { writeFile, rename, readFile } from "node:fs/promises";
 import path from "node:path";
@@ -82,6 +83,9 @@ export async function listThemesTool(_args, env) {
       : "No theme is ticked. Upload the church's theme export in Refrain (Prep › Bundles › Themes) and tick the ones to use.",
   };
 }
+
+/** The same, for the plan step (server/mcp/compat.js). */
+export const sourceFor = (args, env) => source(args, env);
 
 /** The bytes a tool works on: a document the person named by path, or one of the working copies. */
 async function source(args, env) {
@@ -262,6 +266,10 @@ export async function checkTool(args, env) {
     if (!c.ok) findings.push({ severity: "problem", code: "unreadable", slide: null, box: null, message: c.error ?? `${c.unknown.length} field(s) this reader does not understand; the theme can be read but not changed here.` });
   } else {
     findings.push(...p.checkFile(src.bytes).findings);
+    // Two things that only show on another computer: which ProPresenter wrote it, and media linked by folder.
+    const c = await compatOf(src.bytes);
+    if (c.version) findings.push({ severity: "note", code: "written-by", slide: null, box: null, message: `Written by ProPresenter ${c.version}. An older one may not import it cleanly.` });
+    if (c.absolute.length) findings.push({ severity: "note", code: "absolute-media", slide: null, box: null, message: `${c.absolute.length} media link(s) point into one computer's folders (for example ${c.absolute[0]}). They will not attach on another computer unless the media is at the same path.` });
   }
   // Names, for tidying: a box with none, or two boxes on one slide with the same one.
   for (const s of slidesOf(d)) {

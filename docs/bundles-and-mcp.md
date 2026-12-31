@@ -333,6 +333,7 @@ If Node isn't on the assistant's path, give the full path to `node` instead.
 | `refrain_read_slide` | Reads | One slide in full: boxes, words, fonts, media, macros, actions |
 | `refrain_preview_slide` | Reads | A picture of one slide, with words that are cut off and fonts or pictures that are missing. Needs the Swift tool above |
 | `refrain_check` | Reads | What will go wrong on import, plus boxes with no name or a shared name |
+| `refrain_plan_change` | Reads | The plan before a file is made: which ProPresenter wrote each source, media links that point into one computer's folders, and the target version. Approve or modify it |
 | `refrain_make_copy` | Writes | A working copy to change |
 | `refrain_edit_boxes` | Writes | Box changes on a working copy: words, font, size, colour, alignment, spacing, position, rotation, fill, outline, shadow, hidden, locked, order |
 | `refrain_edit_slides` | Writes | Slide changes on a working copy: label, colour, on or off, background, group, order, copy, delete, macros, media, actions, notes, transitions, groups and arrangements |
@@ -348,6 +349,22 @@ If Node isn't on the assistant's path, give the full path to `node` instead.
 The workspace is read from ProPresenter's content folder on this Mac (never the
 database beside it), or from a copy of a workspace's `Configuration` and
 `Playlists` folders kept in your packs folder under `workspace/`.
+
+### Plan first
+
+`refrain_make_copy`, `refrain_build_from`, `refrain_workspace_to_presentation`
+and `refrain_build_script_bundle` refuse until `refrain_plan_change` has made a plan the person approved. The plan
+names the files used, which ProPresenter wrote each one, and how many media links
+point into one computer's folders, then asks about media (stay, travel or none)
+and offers Approve or Modify. A plan covers only the files listed in it, and
+approval is a separate call after the person has seen it. A file newer than the
+target version asks first. The templates the script builder and
+`refrain_workspace_to_presentation` start from are not checked. The target version is assumed: 21 through January
+2027, then 22 (`defaultTarget` in `server/mcp/compat.js`). Mixing sources from
+different versions asks first. Changing an answer sends the plan back for a yes.
+Plans are kept in memory, so a restart asks again. The script builder also keeps
+its own questions. `refrain_check` notes which ProPresenter wrote a file and any
+media linked by folder.
 
 ### Skills
 

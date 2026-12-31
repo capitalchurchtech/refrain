@@ -36,6 +36,9 @@ async function packageVersion() {
 const scriptTools = () => import("./script-tools.js");
 const fileTools = () => import("./file-tools.js");
 const contextTools = () => import("./context-tools.js");
+const compatTools = () => import("./compat.js");
+// The tools that make a new file: each waits for a plan the person approved (server/mcp/compat.js).
+const PLAN_FIRST = new Set(["refrain_make_copy", "refrain_build_from", "refrain_workspace_to_presentation", "refrain_build_script_bundle"]);
 const selection = () => import("../selection.js");
 
 /**
@@ -164,10 +167,20 @@ const GENERAL = [
     run: async (args, env) => (await fileTools()).checkTool(args, env),
   },
   {
+    name: "refrain_plan_change",
+    title: "Plan before making a file",
+    description: "Call this FIRST, before refrain_make_copy, refrain_build_from, refrain_workspace_to_presentation or refrain_build_script_bundle. Give a short goal and the files involved. It reads which ProPresenter wrote each file and finds media links that point into one computer's folders, then returns a concise plan and any open questions. Show the person the plan and offer Approve or Modify. Target version is assumed (21 through January 2027, then 22) and shown for them to change. On their yes, call again with only plan_id and approved: true. The plan covers only the files in its sources. A file made for the wrong ProPresenter can import corrupted, and absolute media links do not attach on another computer.",
+    inputSchema: { type: "object", properties: { goal: { type: "string" }, sources: { type: "array", items: { type: "object", properties: FROM } }, plan_id: { type: "string" }, answers: { type: "object", properties: { target_version: { type: "string" }, media: { type: "string", enum: ["stay", "travel", "none"] }, mixed_ok: { type: "boolean" }, newer_ok: { type: "boolean" } } }, approved: { type: "boolean", description: "Only after the person has said yes to the plan as shown" } } },
+    outputSchema: { type: "object", required: ["plan_id", "approved", "ask_before_building", "prompts"], properties: { plan_id: { type: "string" }, approved: { type: "boolean" }, ask_before_building: { type: "array" }, prompts: { type: "array", items: { type: "string" } }, next: { type: "string" }, reason: { type: "string" } } },
+    annotations: READ,
+    needs: "package",
+    run: async (args, env) => (await compatTools()).planTool(args, env, (await fileTools()).sourceFor),
+  },
+  {
     name: "refrain_make_copy",
     title: "Make a working copy",
     description: "Copy a file into Refrain's staging folder to change it. Every change is made on the copy; the original is never touched. A file with fields the reader doesn't name is copied only when a re-write is shown to keep every one of them; otherwise it is refused, so nothing in it is lost. Returns the copy_id the change tools take.",
-    inputSchema: { type: "object", required: ["path"], properties: { path: FROM.path, inside: FROM.inside, name: { type: "string", description: "Name for the copy; default: the original's name plus (edited)" } } },
+    inputSchema: { type: "object", required: ["path"], properties: { plan_id: { type: "string", description: "From refrain_plan_change, once the person approved the plan" }, path: FROM.path, inside: FROM.inside, name: { type: "string", description: "Name for the copy; default: the original's name plus (edited)" } } },
     outputSchema: { type: "object", required: ["copy_id", "file", "kind"], properties: { copy_id: { type: "string" }, file: { type: "string" }, kind: { type: "string" }, name: { type: "string" }, from: { type: "string" }, see_it: { type: "string" } } },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     needs: "package",
@@ -275,7 +288,7 @@ const GENERAL = [
     description: "A new presentation made by copying slides of an existing presentation or bundle (last week's sermon, say), or of a theme (its slides as masters, their pictures carried): each slide as it is, with its macros, links and pictures, and new words in the boxes you name (a box linked to the slide label sets the label). slides: a list of { from: slide number or id, group: group name, label, words: { box id: new words } }. Writes a new .probundle in Refrain's staging folder, with the pictures those slides use; never over a file, never into ProPresenter's library. The source is only read.",
     inputSchema: {
       type: "object", required: ["source", "name", "slides"],
-      properties: {
+      properties: { plan_id: { type: "string", description: "From refrain_plan_change, once the person approved the plan" },
         source: { type: "object", properties: FROM }, name: { type: "string" },
         slides: { type: "array", items: { type: "object", required: ["from"], properties: { from: { type: ["integer", "string"] }, group: { type: "string" }, label: { type: "string" }, words: { type: "object", additionalProperties: { type: "string" } } } } },
       },
@@ -311,7 +324,7 @@ const CONTEXT = [
     name: "refrain_workspace_to_presentation",
     title: "Stage layouts or props as a presentation",
     description: "ProPresenter can't import a stage layout or a prop, and the workspace is never written here. This makes them an ordinary presentation instead: one slide per stage layout or prop (all, or those named), every box as it is, links to the current slide, clock and timers included, with the pictures they use. The person imports it, can tidy it first with refrain_make_copy and refrain_edit_boxes, and copies the boxes into ProPresenter's stage layout or prop editor. Writes a new .probundle in Refrain's staging folder.",
-    inputSchema: { type: "object", required: ["part"], properties: { part: { enum: ["stage_layouts", "props"] }, names: { type: "array", items: { type: "string" } }, name: { type: "string" }, workspace: { type: "string" } } },
+    inputSchema: { type: "object", required: ["part"], properties: { plan_id: { type: "string", description: "From refrain_plan_change, once the person approved the plan" }, part: { enum: ["stage_layouts", "props"] }, names: { type: "array", items: { type: "string" } }, name: { type: "string" }, workspace: { type: "string" } } },
     outputSchema: { type: "object", required: ["file", "slides"], properties: { file: { type: "string" }, slides: { type: "integer" }, from: { type: "object" }, names: { type: "array" }, media_included: { type: "array" }, media_not_found: { type: "array" }, next: { type: "string" } } },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     needs: "package",
@@ -453,7 +466,7 @@ export const TOOLS = [
     name: "refrain_build_script_bundle",
     title: "Build the bundle",
     description: "Build the draft into a .probundle in Refrain's staging folder, from the church's own master slides. Refuses until the person has answered the colour and reused-slides questions. Never overwrites a file and never touches ProPresenter's library: the person imports the bundle.",
-    inputSchema: { type: "object", required: ["draft_id"], properties: { draft_id: { type: "string" } } },
+    inputSchema: { type: "object", required: ["draft_id"], properties: { plan_id: { type: "string", description: "From refrain_plan_change, once the person approved the plan" }, draft_id: { type: "string" } } },
     outputSchema: {
       type: "object", required: ["built"],
       properties: {
@@ -487,6 +500,7 @@ export async function callTool(name, args, env) {
       if (stop) throw new Error(`${stop} (refrain_setup_status lists everything that is missing.)`);
       if (tool.needs === "packs") ctx = { ...env, packsDir: sb.packs_folder };
     }
+    if (PLAN_FIRST.has(name)) (await compatTools()).requireApprovedPlan(args?.plan_id, name, args);
     const result = (await tool.run(args ?? {}, ctx)) ?? {};
     // What an edit leaves to put right, read from the slides as they now draw.
     if (tool.annotations !== READ && typeof result.file === "string" && /\.(pro|probundle)$/i.test(result.file) && tool.name !== "refrain_make_copy") {
@@ -512,7 +526,7 @@ export async function callTool(name, args, env) {
 export function createMcpServer({ root, staging, getConfig, userWorkspaces, slidesHelper }) {
   const server = new Server({ name: "refrain", version: "0.2.0" }, {
     capabilities: { tools: {}, prompts: {} },
-    instructions: "Before making or changing a church's slides: call refrain_setup_status, which lists the church's skills. Read the one for the job (refrain_read_skill), its conventions (refrain_read_conventions), and look at the skill's example files (refrain_open, refrain_read_slide, refrain_preview_slide) before writing anything. Change working copies only (refrain_make_copy). Be particular about line breaks: run refrain_fix_breaks after the words are in; an edit returns layout, and a slide is not done until it and refrain_check show no orphan, weak-ending, split, uneven or mark-position finding. Fix them with line breaks, box width or position, never by rewording; if only rewording would, say so and leave it. When the person says \"this\" or \"that\" about a slide, call refrain_get_selection.",
+    instructions: "Before making a new ProPresenter file (a copy, a build, a script bundle), call refrain_plan_change, show the person its concise plan and offer Approve or Modify. Assume ProPresenter 21 through January 2027, then 22. Then, before making or changing a church's slides: call refrain_setup_status, which lists the church's skills. Read the one for the job (refrain_read_skill), its conventions (refrain_read_conventions), and look at the skill's example files (refrain_open, refrain_read_slide, refrain_preview_slide) before writing anything. Change working copies only (refrain_make_copy). Be particular about line breaks: run refrain_fix_breaks after the words are in; an edit returns layout, and a slide is not done until it and refrain_check show no orphan, weak-ending, split, uneven or mark-position finding. Fix them with line breaks, box width or position, never by rewording; if only rewording would, say so and leave it. When the person says \"this\" or \"that\" about a slide, call refrain_get_selection.",
   });
   const env = () => ({ root, staging, config: getConfig(), ...(userWorkspaces ? { userWorkspaces } : {}), ...(slidesHelper ? { slidesHelper } : {}) });
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS.map(({ run, needs, ...t }) => t) }));

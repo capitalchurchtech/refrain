@@ -10,6 +10,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { autoPlan } from "./mcp-plan-helper.js";
 import { createMcpServer, TOOLS } from "../server/mcp/server.js";
 
 const lib = await import("propresenter-bundle").catch(() => null);
@@ -18,7 +19,7 @@ const require = createRequire(import.meta.url);
 
 async function connect(config, root) {
   const server = createMcpServer({ root, staging: path.join(root, "staging"), getConfig: () => config });
-  const client = new Client({ name: "test", version: "1" });
+  const client = autoPlan(new Client({ name: "test", version: "1" }));
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(a), client.connect(b)]);
   return client;
@@ -38,7 +39,7 @@ test("every tool is named refrain_…, says whether it writes, and has a result 
     assert.equal(t.outputSchema?.type, "object");
   }
   const reads = tools.filter((t) => t.annotations.readOnlyHint).map((t) => t.name);
-  assert.deepEqual(reads, ["refrain_setup_status", "refrain_open", "refrain_read_slide", "refrain_preview_slide", "refrain_contact_sheet", "refrain_get_selection", "refrain_check", "refrain_read_workspace", "refrain_read_conventions", "refrain_list_themes", "refrain_list_skills", "refrain_read_skill", "refrain_list_script_types", "refrain_preview_script"]);
+  assert.deepEqual(reads, ["refrain_setup_status", "refrain_open", "refrain_read_slide", "refrain_preview_slide", "refrain_contact_sheet", "refrain_get_selection", "refrain_check", "refrain_plan_change", "refrain_read_workspace", "refrain_read_conventions", "refrain_list_themes", "refrain_list_skills", "refrain_read_skill", "refrain_list_script_types", "refrain_preview_script"]);
 });
 
 test("setup status names the exact setting for each thing missing, and a tool that needs it says so", async () => {
