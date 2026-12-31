@@ -148,8 +148,11 @@ export async function updateDraftTool({ draft_id, name, cast, reused, edits }, {
     }
   }
   if (reused !== undefined) {
-    const r = reused && typeof reused === "object" ? reused : {};
-    const file = cleanName(r.title_slide ?? "");
+    // The question says "Say none if not", so "none" (or "no") is the answer, never a file named none.
+    const given = (v) => { const s = cleanName(v ?? ""); return /^(none|no)$/i.test(s) ? "" : s; };
+    const raw = reused && typeof reused === "object" ? reused : {};
+    const r = { ...raw, title_slide: given(raw.title_slide), verse_slide: given(raw.verse_slide), logo_slide: given(raw.logo_slide) };
+    const file = r.title_slide;
     // The title slide opens and closes the show and releases each gag: inserted into the beats now (any put in by
     // an earlier answer come out first), and copied past the end for the extras when building.
     draft.beats = draft.beats.filter((b) => !b.titleSlide);
@@ -157,7 +160,7 @@ export async function updateDraftTool({ draft_id, name, cast, reused, edits }, {
       .map((b) => (b.kind === "background" && b.file === file && !draft.beats.includes(b) ? { ...b, titleSlide: true } : b));
     draft.titleSlide = file ? { file, after: Number.isFinite(r.after) ? r.after : 3, bookend: r.bookend !== false,
       extras: Array.isArray(r.title_extras) ? r.title_extras.map((e) => cleanName(e)).filter(Boolean).slice(0, 5) : type.titleExtras } : null;
-    draft.answers.reused = { title_slide: file || null, verse_slide: cleanName(r.verse_slide ?? "") || null, logo_slide: cleanName(r.logo_slide ?? "") || null, none: !file && !r.verse_slide && !r.logo_slide };
+    draft.answers.reused = { title_slide: file || null, verse_slide: r.verse_slide || null, logo_slide: r.logo_slide || null, none: !file && !r.verse_slide && !r.logo_slide };
     if (draft.answers.reused.verse_slide || draft.answers.reused.logo_slide) notes.push("A reused verse or logo slide is not placed automatically yet: it is on the checklist to put in by hand.");
   }
   await saveDraft(staging, draft);
