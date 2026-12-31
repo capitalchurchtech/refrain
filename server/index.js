@@ -195,6 +195,8 @@ import { installAsyncErrorCatching, routeErrorHandler } from "./async-routes.js"
 import { THEMES, DEFAULT_THEME } from "../public/themes.js";
 import { moduleFeatures, featureDefaults, featureForPath } from "./features.js";
 import { probundleRouter } from "./probundle.js";
+import { claudeSlidesRouter } from "./claude-slides.js";
+import { claudeConnectRouter } from "./claude-connect.js";
 import { rebuildMacAppIfStale } from "./mac-app.js";
 
 const { version } = JSON.parse(readFileSync("./package.json", "utf-8"));
@@ -6293,6 +6295,18 @@ app.delete("/api/qr/history", async (_req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+// Why reading and drawing ProPresenter files should wait, or null. Performance
+// mode armed only because ProPresenter is not answering ("unknown") does not
+// hold this back: these are files, read off the main thread, and a church
+// without ProPresenter on this machine (or with it closed) should still be
+// able to open one.
+const filesBusy = () =>
+  performance.armed && performance.source !== "unknown"
+    ? "Performance mode is on, so Refrain is holding still. Open files when nothing is live."
+    : liveState.live
+      ? "Something is on the screens. Open files when nothing is live."
+      : null;
+
 // --- Bundles: ProPresenter files, read only (server/probundle.js) ---------------
 // File work only; never calls ProPresenter. Behind its feature switch like any
 // module (the gate above answers "switched off" for /api/probundle).
@@ -6304,18 +6318,14 @@ app.use(
     getStatus: getProbundleModuleStatus,
     getProblems: probundleModuleProblems,
     getIndex,
-    // Performance mode armed only because ProPresenter is not answering
-    // ("unknown") does not hold this back: these are files, read off the main
-    // thread, and a church without ProPresenter on this machine (or with it
-    // closed) should still be able to open one.
-    busyReason: () =>
-      performance.armed && performance.source !== "unknown"
-        ? "Performance mode is on, so Refrain is holding still. Open files when nothing is live."
-        : liveState.live
-          ? "Something is on the screens. Open files when nothing is live."
-          : null,
+    busyReason: filesBusy,
   })
 );
+
+// --- The MCP screen: connect Claude, and watch the slides it changes ------------
+// server/claude-connect.js writes Claude's settings only when a person presses
+// Connect; server/claude-slides.js reads drafts and draws them.
+app.use("/api/claude", claudeConnectRouter(), claudeSlidesRouter({ busyReason: filesBusy, getConfig: () => config }));
 
 
 // --- First-run setup (Section 6) ---

@@ -8,6 +8,7 @@ import { mountRunCard } from "./index-card.js";
 import { subscribeRun } from "./index-run.js";
 import { mountLiveReadout, unmountLiveReadout } from "./live-readout.js";
 import { healthCheckHtml, folderRowHtml } from "./health-check.js";
+import { mountClaudeConnect } from "./claude-connect.js";
 const ARRANGEMENT_STATUS_LABEL = {
   off: null, // hidden entirely per Section 4.1
   misconfigured: "Misconfigured",
@@ -223,6 +224,7 @@ export function initHealth() {
     mountLiveReadout(statusReadout);
     wireHealthCheck();
     wireDisplayCard();
+    mountClaudeConnect(document.getElementById("claude-connect-settings"));
     if (window.lucide) window.lucide.createIcons();
     showUnfinishedDay();
 
@@ -2779,7 +2781,7 @@ function renderHealth(health, configOptions, versionInfo, libraryCard = "", dupl
         <div class="rf-feature-row" title="${escapeHtml(f.description)}">
           <div class="rf-feature-text"><b>${escapeHtml(f.label)}</b><span>${escapeHtml(f.summary || f.description)}</span></div>
           <button type="button" role="switch" class="rf-switch" data-feature="${escapeHtml(f.id)}" data-on="${!f.on}" aria-checked="${f.on}" aria-label="${escapeHtml(f.label)}"></button>
-        </div>`;
+        </div>${f.id === "claude" && f.on ? '<div id="claude-connect-settings"></div>' : ""}`;
   const fixedRow = (name, line) => `
         <div class="rf-feature-row"><div class="rf-feature-text"><b>${name}</b><span>${line}</span></div><span class="rf-feature-fixed">Always</span></div>`;
   const featuresCard = `

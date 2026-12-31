@@ -52,6 +52,7 @@ and a feature left out follows its default.
 | `scripture` | Scripture | off |
 | `arrangement` | Arrangement tracking | off |
 | `probundle` | Bundles | off |
+| `claude` | MCP | on |
 
 ```json
 "features": { "looks": true, "macros": true, "qr-code": true }
@@ -183,7 +184,10 @@ Everything stays in the Refrain folder unless you point a setting elsewhere.
 | `data/image-crop/` | Image Crop's default folders |
 | `data/qr-history.json` | Recent QR codes |
 | `data/remote-secret.json`, `data/remote-devices.json`, `data/phone-golive-log.json` | Phones; readable only by the account running Refrain |
-| `data/probundle-packs/`, `data/probundle-staging/` | Bundles and the MCP server (the packs folder holds `themes/`, the theme library and which themes are ticked) |
+| `skills/` and `pack.json` in the packs folder | The church's skills and their example files, and what the last church pack said. Replaced files are kept under `.history` |
+| `conventions.json` in the packs folder | The church's conventions, pasted in Settings › Features › MCP › Connect Claude, with `conventions.previous.json` and `conventions.removed.json` beside it |
+| `data/probundle-packs/`, `data/probundle-staging/` | Bundles and the MCP server (the packs folder holds `themes/`, the theme library and which themes are ticked). `copies/` holds working copies and `slides/` the MCP screen's pictures |
+| `<Claude settings file>.before-refrain` | Outside the Refrain folder: Claude's settings as they were before **Connect** in Settings › Features |
 | `data/diagnostics/` | A line a minute of timings and counts, the ProPresenter calls that were slow, and the name and times of each item that went live (no slide words), kept 14 days |
 | `data/service-feed/`, `data/staff-requests/` | What the service feed has sent, and which staff requests were handled |
 | `data/*-pending/`, `staging/` | Writes waiting to reach a shared folder or storage backend |
