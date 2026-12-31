@@ -169,8 +169,8 @@ const GENERAL = [
   {
     name: "refrain_plan_change",
     title: "Plan before making a file",
-    description: "Call this FIRST, before refrain_make_copy, refrain_build_from, refrain_workspace_to_presentation or refrain_build_script_bundle. Give a short goal and the files involved. It reads which ProPresenter wrote each file and finds media links that point into one computer's folders, then returns a concise plan and any open questions. Show the person the plan and offer Approve or Modify. Target version is assumed (21 through January 2027, then 22) and shown for them to change. On their yes, call again with plan_id and approved: true. A file made for the wrong ProPresenter can import corrupted, and absolute media links do not attach on another computer.",
-    inputSchema: { type: "object", properties: { goal: { type: "string" }, sources: { type: "array", items: { type: "object", properties: FROM } }, plan_id: { type: "string" }, answers: { type: "object", properties: { target_version: { type: "string" }, media: { type: "string", enum: ["stay", "travel", "none"] }, mixed_ok: { type: "boolean" } } }, approved: { type: "boolean", description: "Only after the person has said yes to the plan as shown" } } },
+    description: "Call this FIRST, before refrain_make_copy, refrain_build_from, refrain_workspace_to_presentation or refrain_build_script_bundle. Give a short goal and the files involved. It reads which ProPresenter wrote each file and finds media links that point into one computer's folders, then returns a concise plan and any open questions. Show the person the plan and offer Approve or Modify. Target version is assumed (21 through January 2027, then 22) and shown for them to change. On their yes, call again with only plan_id and approved: true. The plan covers only the files in its sources. A file made for the wrong ProPresenter can import corrupted, and absolute media links do not attach on another computer.",
+    inputSchema: { type: "object", properties: { goal: { type: "string" }, sources: { type: "array", items: { type: "object", properties: FROM } }, plan_id: { type: "string" }, answers: { type: "object", properties: { target_version: { type: "string" }, media: { type: "string", enum: ["stay", "travel", "none"] }, mixed_ok: { type: "boolean" }, newer_ok: { type: "boolean" } } }, approved: { type: "boolean", description: "Only after the person has said yes to the plan as shown" } } },
     outputSchema: { type: "object", required: ["plan_id", "approved", "ask_before_building", "prompts"], properties: { plan_id: { type: "string" }, approved: { type: "boolean" }, ask_before_building: { type: "array" }, prompts: { type: "array", items: { type: "string" } }, next: { type: "string" }, reason: { type: "string" } } },
     annotations: READ,
     needs: "package",
@@ -500,7 +500,7 @@ export async function callTool(name, args, env) {
       if (stop) throw new Error(`${stop} (refrain_setup_status lists everything that is missing.)`);
       if (tool.needs === "packs") ctx = { ...env, packsDir: sb.packs_folder };
     }
-    if (PLAN_FIRST.has(name)) (await compatTools()).requireApprovedPlan(args?.plan_id);
+    if (PLAN_FIRST.has(name)) (await compatTools()).requireApprovedPlan(args?.plan_id, name, args);
     const result = (await tool.run(args ?? {}, ctx)) ?? {};
     // What an edit leaves to put right, read from the slides as they now draw.
     if (tool.annotations !== READ && typeof result.file === "string" && /\.(pro|probundle)$/i.test(result.file) && tool.name !== "refrain_make_copy") {

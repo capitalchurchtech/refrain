@@ -356,7 +356,10 @@ database beside it), or from a copy of a workspace's `Configuration` and
 and `refrain_build_script_bundle` refuse until `refrain_plan_change` has made a plan the person approved. The plan
 names the files used, which ProPresenter wrote each one, and how many media links
 point into one computer's folders, then asks about media (stay, travel or none)
-and offers Approve or Modify. The target version is assumed: 21 through January
+and offers Approve or Modify. A plan covers only the files listed in it, and
+approval is a separate call after the person has seen it. A file newer than the
+target version asks first. The templates the script builder and
+`refrain_workspace_to_presentation` start from are not checked. The target version is assumed: 21 through January
 2027, then 22 (`defaultTarget` in `server/mcp/compat.js`). Mixing sources from
 different versions asks first. Changing an answer sends the plan back for a yes.
 Plans are kept in memory, so a restart asks again. The script builder also keeps
