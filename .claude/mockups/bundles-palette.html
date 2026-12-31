@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Bundles palette</title>
+<!-- Mockup only. Slides are hand-placed HTML at real 1920x1080 coordinates, standing in for what
+     Refrain would draw from the draft the MCP sends. All content is invented. -->
+<style>
+  @font-face { font-family: "Archivo"; src: url("../../public/vendor/fonts/archivo-latin.woff2") format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Martian Mono"; src: url("../../public/vendor/fonts/martian-mono-latin.woff2") format("woff2"); font-weight: 100 900; }
+  :root {
+    --ground: #0C0A11; --surface: #16121C; --raised: #221D2B; --machined: #302838;
+    --hairline: #3D3348; --shadowline: #060409; --text: #F4EFF3; --muted: #A295AC; --dim: #7A6E86;
+    --plum: #8446C9; --plum-lit: #A96FE8; --phosphor: #CBB4F0;
+    --sans: "Archivo", ui-sans-serif, system-ui, sans-serif; --mono: "Martian Mono", ui-monospace, Menlo, monospace;
+    --cols: 4;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #08060c; color: var(--text); font-family: var(--sans); font-size: 14px; line-height: 1.42; }
+  .page { max-width: 1320px; margin: 0 auto; padding: 24px 16px 80px; }
+  .switch { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 16px; }
+  .switch .label { margin: 0 8px 0 0; }
+  .note-top { color: var(--muted); margin: 0 0 16px; max-width: 80ch; font-size: 13px; }
+
+  .win { display: grid; grid-template-columns: minmax(0, 1fr) 48px; background: var(--ground); border: 1px solid var(--hairline); border-radius: 8px; overflow: hidden; min-height: 720px; position: relative; }
+  .rail { background: var(--surface); border-left: 1px solid var(--hairline); display: flex; flex-direction: column; align-items: center; gap: 18px; padding-top: 16px; }
+  .rail i { width: 14px; height: 14px; border-radius: 3px; background: var(--machined); display: block; }
+  .rail i.on { background: var(--plum); box-shadow: 0 0 8px rgba(169,111,232,.35); }
+  .main { padding: 20px 24px 28px; min-width: 0; }
+  .crumb { font-family: var(--mono); font-size: 9px; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  .title { font-size: 20px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; margin: 0 0 16px; }
+  .label { font-family: var(--mono); font-size: 9px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); display: block; margin-bottom: 8px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline); border-radius: 3px; padding: 5px 9px; font-family: var(--mono); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--text); white-space: nowrap; cursor: pointer; border: 0; }
+  .chip.on { box-shadow: inset 0 0 0 2px var(--plum); }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 10px; background: var(--surface); border-radius: 6px; margin-bottom: 16px; }
+  .grow { flex: 1; }
+  .name { font-weight: 600; }
+  .lamp { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); display: inline-block; }
+  .lamp.on { background: var(--plum-lit); box-shadow: 0 0 8px rgba(169,111,232,.8); }
+  .lamp.pulse { animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .zoom { display: inline-flex; align-items: center; gap: 8px; }
+  .zoom input { accent-color: var(--plum); width: 130px; }
+  .state { display: none; }
+  .state.shown { display: block; }
+
+  /* Slides, drawn at 1920x1080 and scaled to their frame. */
+  .frame { position: relative; overflow: hidden; border-radius: 3px; background: #000; aspect-ratio: 16/9; width: 100%; }
+  .slide { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: #fff; }
+  .bg-topo { background: repeating-radial-gradient(circle at 70% 60%, rgba(255,255,255,.05) 0 2px, transparent 2px 38px), linear-gradient(135deg, #24405e, #11243a 60%, #0b1726); }
+  .bg-warm { background: repeating-radial-gradient(circle at 30% 70%, rgba(255,255,255,.05) 0 2px, transparent 2px 44px), linear-gradient(135deg, #5a3a22, #2b1a10); }
+  .bg-green { background: repeating-radial-gradient(circle at 50% 40%, rgba(255,255,255,.05) 0 2px, transparent 2px 40px), linear-gradient(135deg, #2f4a2a, #142113); }
+  .bg-key { background: repeating-linear-gradient(45deg, #1d1d1d 0 30px, #242424 30px 60px); }
+  .box { position: absolute; }
+  .t-title { font-weight: 500; font-size: 130px; line-height: .96; }
+  .t-kicker { font-style: italic; font-family: Georgia, serif; font-size: 64px; color: #d9e6b8; }
+  .t-desc { font-size: 60px; line-height: 1.2; }
+  .t-desc b { background: #6f8a3c; padding: 0 6px; border-radius: 6px; font-weight: 700; }
+  .t-link { font-size: 50px; }
+  .qr { background: #fff; padding: 18px; }
+  .qr div { width: 100%; height: 100%; background: linear-gradient(90deg, #000 50%, transparent 50%) 0 0/40px 40px, linear-gradient(#000 50%, transparent 50%) 0 0/40px 40px; background-blend-mode: difference; }
+  .photo { background: linear-gradient(160deg, #c79a5a, #7a4f2b 55%, #3c2615); }
+  .photo.cool { background: linear-gradient(160deg, #7aa0c9, #3b5a7c 55%, #1b2a3c); }
+  .third { position: absolute; left: 0; right: 0; bottom: 0; height: 430px; background: linear-gradient(transparent, rgba(0,0,0,.85) 30%); }
+  .cut { outline: 6px dashed #ffcf4d; outline-offset: -6px; }
+  /* Rough-out: every box's outline and name, for the large view. */
+  .rough .box { outline: 3px solid rgba(203,180,240,.85); outline-offset: -3px; }
+  .rough .box::before { content: attr(data-n); position: absolute; top: -40px; left: 0; font: 600 26px/1 Menlo, monospace; color: #CBB4F0; background: rgba(12,10,17,.85); padding: 4px 8px; white-space: nowrap; }
+  .rough .safe { display: block; }
+  .safe { display: none; position: absolute; inset: 54px 96px; border: 3px dashed rgba(255,255,255,.25); pointer-events: none; }
+
+  /* The grid */
+  .grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 14px; }
+  .grp { grid-column: 1 / -1; font-family: var(--mono); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 10px 0 -4px; display: flex; align-items: center; gap: 8px; }
+  .grp .sw { width: 10px; height: 10px; border-radius: 2px; }
+  .cell { position: relative; }
+  .cell .frame { box-shadow: 0 0 0 1px var(--hairline); }
+  .cell:hover .frame { box-shadow: 0 0 0 2px var(--plum); }
+  .cell .cap { display: flex; gap: 6px; align-items: baseline; margin-top: 5px; font-size: 12px; min-width: 0; }
+  .cell .cap .n { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+  .cell .cap .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .open { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border-radius: 4px; background: rgba(12,10,17,.78); box-shadow: inset 0 0 0 1px var(--hairline); display: grid; place-items: center; opacity: 0; transition: opacity .12s; cursor: pointer; border: 0; color: var(--text); }
+  .cell:hover .open, .open:focus-visible { opacity: 1; }
+  .open svg { width: 14px; height: 14px; }
+  .flagdot { position: absolute; top: 8px; left: 8px; width: 8px; height: 8px; border-radius: 50%; background: #ffcf4d; box-shadow: 0 0 0 2px rgba(0,0,0,.5); }
+  .arriving .frame { background: var(--surface); }
+  .arriving .frame::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(169,111,232,.12) 50%, transparent 70%); background-size: 200% 100%; animation: sweep 1.6s linear infinite; }
+  @keyframes sweep { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+
+  /* Empty state */
+  .empty-head { font-size: 15px; margin: 0 0 4px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin-bottom: 28px; }
+  .card { background: var(--surface); border-radius: 6px; padding: 10px; }
+  .card .frame { margin-bottom: 8px; }
+  .card b { display: block; font-size: 13px; }
+  .card span { color: var(--muted); font-size: 12px; }
+  .scripts { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+  .script { background: var(--raised); border-radius: 6px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .script p { margin: 0; font-size: 13px; }
+  .script .prompt { font-family: var(--mono); font-size: 11px; line-height: 1.55; background: var(--shadowline); border-radius: 4px; padding: 10px; color: var(--phosphor); white-space: pre-wrap; }
+  .script .chip { align-self: flex-start; }
+  .waiting { display: flex; gap: 10px; align-items: center; padding: 12px 14px; background: var(--surface); border-radius: 6px; margin-bottom: 24px; }
+
+  /* Working */
+  .task { background: var(--raised); border-radius: 8px; padding: 14px 16px; margin-bottom: 18px; box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 10px 30px -18px rgba(169,111,232,.45); }
+  .task .from { font-family: var(--mono); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--phosphor); }
+  .task p { margin: 4px 0 0; }
+  .meter { display: flex; gap: 3px; margin-top: 10px; }
+  .meter i { height: 8px; flex: 1; background: var(--machined); border-radius: 1px; }
+  .meter i.on { background: var(--plum-lit); box-shadow: 0 0 6px rgba(169,111,232,.5); }
+
+  /* Large view */
+  .viewer { position: absolute; inset: 0; background: var(--ground); display: none; grid-template-columns: minmax(0, 1fr) 330px; gap: 0; z-index: 5; }
+  .viewer.shown { display: grid; }
+  .vmain { padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .vtop { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .vtop .grow { flex: 1; }
+  .vside { background: var(--surface); border-left: 1px solid var(--hairline); padding: 18px 16px; overflow: auto; display: flex; flex-direction: column; gap: 20px; }
+  .layer { display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; align-items: center; padding: 6px 4px; border-top: 1px solid rgba(61,51,72,.6); font-size: 13px; }
+  .layer:first-of-type { border-top: 0; }
+  .layer .eye { width: 12px; height: 12px; border-radius: 2px; box-shadow: inset 0 0 0 1px var(--muted); }
+  .layer .eye.on { background: var(--muted); }
+  .layer .job { color: var(--muted); font-size: 12px; }
+  .layer.hi { background: var(--raised); border-radius: 3px; }
+  .act { display: flex; gap: 8px; font-size: 13px; padding: 4px 0; }
+  .act .k { font-family: var(--mono); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); width: 56px; flex: 0 0 56px; padding-top: 3px; }
+  .notes { background: var(--shadowline); border-radius: 4px; padding: 10px; font-size: 13px; line-height: 1.55; }
+  .issue { font-size: 13px; padding: 4px 0; }
+  .issue b { font-family: var(--mono); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; margin-right: 8px; }
+  .nav { display: flex; gap: 8px; }
+  .filmstrip { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+  .filmstrip .frame { box-shadow: 0 0 0 1px var(--hairline); cursor: pointer; }
+  .filmstrip .frame.sel { box-shadow: 0 0 0 2px var(--plum); }
+  @media (max-width: 900px) { .viewer { grid-template-columns: 1fr; } .vside { border-left: 0; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="switch">
+    <span class="label">Mockup state</span>
+    <button class="chip on" data-show="empty">1 · Nothing yet</button>
+    <button class="chip" data-show="working">2 · Claude working</button>
+    <button class="chip" data-show="grid">3 · All slides</button>
+    <button class="chip" data-show="viewer">4 · One slide, large</button>
+  </div>
+  <p class="note-top">Refrain shows nothing of its own until Claude is given a task over the MCP. Claude sends the draft; Refrain draws every slide and becomes the preview palette. In state 3 the zoom slider works, and the corner icon on each slide (on hover) opens state 4.</p>
+
+  <div class="win"><div class="main">
+    <div class="crumb">Prep</div>
+    <div class="title">Bundles</div>
+
+    <!-- ========================================================== 1. Empty -->
+    <div class="state shown" id="s-empty">
+      <div class="waiting"><span class="lamp"></span><span>Waiting for Claude. Give it a task in your Claude chat and the slides appear here.</span></div>
+
+      <span class="label">Your templates</span>
+      <div class="cards" id="mine"></div>
+
+      <span class="label">Examples to start from</span>
+      <div class="cards" id="examples"></div>
+
+      <span class="label">Start a Claude chat</span>
+      <div class="scripts">
+        <div class="script">
+          <p class="name">This week's announcements</p>
+          <div class="prompt">Use Refrain. Make this Sunday's announcement slides from the attached Word document on the "Fall announcements" template. One slide per heading; use the pictures I attach where a heading mentions them.</div>
+          <button class="chip">Copy</button>
+        </div>
+        <div class="script">
+          <p class="name">Sermon points</p>
+          <div class="prompt">Use Refrain. Turn the attached sermon outline into slides on the "Message" template: one slide per main point, scripture on its own slide with the reference underneath.</div>
+          <button class="chip">Copy</button>
+        </div>
+        <div class="script">
+          <p class="name">Fix a bundle</p>
+          <div class="prompt">Use Refrain. Open the attached .probundle, check it, and fix what you can: cut-off text, missing capitals, objects out of order. Show me every change.</div>
+          <button class="chip">Copy</button>
+        </div>
+        <div class="script">
+          <p class="name">Learn a theme</p>
+          <div class="prompt">Use Refrain. Learn the attached .protheme as a template called "Fall announcements". Show me each master and ask me what each box is for.</div>
+          <button class="chip">Copy</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================== 2. Working -->
+    <div class="state" id="s-working">
+      <div class="task">
+        <span class="from">Claude · 2:14 pm</span>
+        <p><span class="lamp on pulse"></span>&nbsp; Making slides from <b>Announcements Oct 26.docx</b> on <b>Fall announcements</b>: 4 of 7 drawn.</p>
+        <div class="meter"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="grid" id="working-grid" style="--cols:4"></div>
+    </div>
+
+    <!-- ========================================================== 3. Grid -->
+    <div class="state" id="s-grid">
+      <div class="bar">
+        <span class="name">Harvest Sunday announcements</span>
+        <span class="muted small">7 slides · 2 to look at · Fall announcements</span>
+        <span class="grow"></span>
+        <span class="zoom"><span class="label" style="margin:0">Size</span><input type="range" min="2" max="8" value="6" id="zoom" aria-label="Slides per row" /></span>
+        <button class="chip">Export bundle</button>
+      </div>
+      <div class="grid" id="grid"></div>
+    </div>
+  </div><div class="rail"><i></i><i></i><i></i><i class="on"></i><i></i><i></i></div>
+
+    <!-- ========================================================== 4. Large view -->
+    <div class="viewer" id="viewer">
+      <div class="vmain">
+        <div class="vtop">
+          <span class="crumb" style="margin:0" id="vwhere">Announcements · 3 of 7</span>
+          <span class="name" id="vname">Harvest Supper</span>
+          <span class="grow"></span>
+          <button class="chip on" id="rough">Rough out</button>
+          <span class="nav"><button class="chip" id="prev">Previous</button><button class="chip" id="next">Next</button></span>
+          <button class="chip" id="close">Back to all</button>
+        </div>
+        <div class="frame" id="vframe"></div>
+        <p class="muted small" style="margin:0">Drawn by Refrain in this Mac's fonts. ProPresenter may wrap a line differently. Dashed: title-safe area.</p>
+        <div class="filmstrip" id="film"></div>
+      </div>
+      <aside class="vside">
+        <div>
+          <span class="label">To look at</span>
+          <div id="vissues"></div>
+        </div>
+        <div>
+          <span class="label">Layers, front to back</span>
+          <div id="vlayers"></div>
+        </div>
+        <div>
+          <span class="label">On this slide</span>
+          <div id="vacts"></div>
+        </div>
+        <div>
+          <span class="label">Slide notes</span>
+          <div class="notes" id="vnotes"></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<script>
+  const S = [
+    { g: "Opening", gc: "#3366cc", n: "Welcome", bg: "bg-topo",
+      layers: [["Title", "Title", "Welcome home"], ["Subtitle", "Subtitle", "we're glad you're here"]],
+      acts: [["Media", "fall-topo.jpg, foreground"]], notes: "Up during the walk-in loop until the band starts.",
+      html: `<div class="box t-kicker" data-n="Subtitle" style="left:166px;top:340px;width:900px;height:76px">we're glad you're here</div><div class="box t-title" data-n="Title" style="left:160px;top:420px;width:1600px;height:140px">Welcome home</div>` },
+    { g: "Opening", gc: "#3366cc", n: "Speaker Intro", bg: "bg-key",
+      layers: [["Name", "Speaker name", "Pat Example"], ["Role", "Speaker role, in capitals", "Volunteer Coordinator"]],
+      acts: [["Macro", "Example Service › Lower Thirds"]], notes: "Lower third over the camera. Name from the service plan.",
+      html: `<div class="third"></div><div class="box" data-n="Name" style="left:88px;top:800px;width:900px;height:110px;font-size:96px;font-weight:500">Pat Example</div><div class="box" data-n="Role" style="left:92px;top:920px;width:1100px;height:67px;font-size:52px;letter-spacing:.06em;text-transform:uppercase;color:#d9e6b8">Volunteer Coordinator</div>` },
+    { g: "Announcements", gc: "#7f994d", n: "Harvest Supper", bg: "bg-warm", flag: true,
+      issues: [["Problem", "The description runs past its box; the last line is cut off."], ["Warning", "\"gathering.\" would sit alone on the last line."]],
+      layers: [["Title", "Title", "Harvest Supper"], ["Subtitle", "Subtitle", "come hungry"], ["Description", "Description", "Bring a dish to share…"], ["Link", "Web address", "example.org/supper"], ["QR code", "QR code", "qr-supper.png"], ["Photo", "Photo", "supper.jpg"]],
+      acts: [["Media", "fall-warm.jpg, foreground"], ["Macro", "Example Service › Announcements"]], notes: "From the doc: \"Harvest Supper — bring a dish, music after second service. Photo: supper.jpg\". QR goes to example.org/supper.",
+      html: `<div class="box t-kicker" data-n="Subtitle" style="left:126px;top:80px;width:700px;height:76px">come hungry</div>
+        <div class="box t-title" data-n="Title" style="left:122px;top:150px;width:1100px;height:140px">Harvest Supper</div>
+        <div class="box t-desc cut" data-n="Description" style="left:126px;top:330px;width:1000px;height:216px">Bring a dish to share and stay for the music in the hall after the <b>second gathering.</b></div>
+        <div class="box t-link" data-n="Link" style="left:126px;top:900px;width:700px;height:60px">example.org/<b>supper</b></div>
+        <div class="box photo" data-n="Photo" style="left:1270px;top:150px;width:540px;height:640px"></div>
+        <div class="box qr" data-n="QR code" style="left:1519px;top:150px;width:291px;height:291px"><div></div></div>` },
+    { g: "Announcements", gc: "#7f994d", n: "Choir Night", bg: "bg-topo",
+      layers: [["Title", "Title", "Choir Night"], ["Subtitle", "Subtitle", "sing with us"], ["Description", "Description", "Thursdays at 7 pm…"], ["Link", "Web address", "example.org/choir"]],
+      acts: [["Media", "fall-topo.jpg, foreground"]], notes: "",
+      html: `<div class="box t-kicker" data-n="Subtitle" style="left:126px;top:200px;width:700px;height:76px">sing with us</div><div class="box t-title" data-n="Title" style="left:122px;top:270px;width:1600px;height:140px">Choir Night</div><div class="box t-desc" data-n="Description" style="left:126px;top:450px;width:1300px;height:150px">Thursdays at <b>7 pm</b> in the chapel. Everyone welcome.</div><div class="box t-link" data-n="Link" style="left:126px;top:900px;width:700px;height:60px">example.org/<b>choir</b></div>` },
+    { g: "Announcements", gc: "#7f994d", n: "Choir Night · picture", bg: "bg-topo",
+      layers: [["QR code", "QR code", "qr-choir.png"]], acts: [["Media", "choir.jpg, full screen, blurred fill"]], notes: "Second slide for the same card: the picture full screen with only the QR.",
+      html: `<div class="box photo cool" data-n="Picture" style="left:0;top:0;width:1920px;height:1080px"></div><div class="box qr" data-n="QR code" style="left:1500px;top:640px;width:300px;height:300px"><div></div></div>` },
+    { g: "Announcements", gc: "#7f994d", n: "Serve Day", bg: "bg-green", flag: true,
+      issues: [["Warning", "No link or QR code: the doc gave no web address for this one."]],
+      layers: [["Title", "Title", "Serve Day"], ["Subtitle", "Subtitle", "serve with us"], ["Description", "Description", "Saturday, November 8…"]],
+      acts: [["Media", "fall-green.jpg, foreground"]], notes: "Ask the outreach team for a sign-up link.",
+      html: `<div class="box t-kicker" data-n="Subtitle" style="left:126px;top:200px;width:700px;height:76px">serve with us</div><div class="box t-title" data-n="Title" style="left:122px;top:270px;width:1600px;height:140px">Serve Day</div><div class="box t-desc" data-n="Description" style="left:126px;top:450px;width:1300px;height:150px">Saturday, <b>November 8</b> at 9 am.<br>Gloves and coffee provided.</div>` },
+    { g: "Closing", gc: "#7a4a9e", n: "Blank", bg: "bg-topo", layers: [], acts: [["Media", "fall-topo.jpg, foreground"]], notes: "", html: `` },
+  ];
+
+  function draw(frame, s, extra = "") {
+    frame.innerHTML = "";
+    const d = document.createElement("div");
+    d.className = `slide ${s.bg} ${extra}`;
+    d.innerHTML = s.html + `<div class="safe"></div>`;
+    frame.appendChild(d);
+    const fit = () => (d.style.transform = `scale(${frame.clientWidth / 1920})`);
+    fit(); new ResizeObserver(fit).observe(frame);
+  }
+  const OPEN = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9.5 2.5h4v4M13.5 2.5 8.5 7.5M6.5 13.5h-4v-4M2.5 13.5l5-5"/></svg>`;
+
+  function fillGrid(el, list, arrivingFrom = Infinity) {
+    el.innerHTML = "";
+    let last = null;
+    list.forEach((s, i) => {
+      if (s.g !== last) { el.insertAdjacentHTML("beforeend", `<div class="grp"><span class="sw" style="background:${s.gc}"></span>${s.g}</div>`); last = s.g; }
+      const c = document.createElement("div");
+      c.className = "cell" + (i >= arrivingFrom ? " arriving" : "");
+      c.innerHTML = `<div class="frame"></div>${s.flag && i < arrivingFrom ? '<span class="flagdot" title="Something to look at"></span>' : ""}${i < arrivingFrom ? `<button class="open" aria-label="Open ${s.n} large">${OPEN}</button>` : ""}<div class="cap"><span class="n">${i + 1}</span><span class="t">${i < arrivingFrom ? s.n : "Drawing…"}</span></div>`;
+      el.appendChild(c);
+      if (i < arrivingFrom) draw(c.querySelector(".frame"), s);
+      c.querySelector(".open")?.addEventListener("click", () => openViewer(i));
+    });
+  }
+
+  // Empty-state cards
+  const card = (bg, html, b, span) => { const d = document.createElement("div"); d.className = "card"; d.innerHTML = `<div class="frame"></div><b>${b}</b><span>${span}</span>`; draw(d.querySelector(".frame"), { bg, html }); return d; };
+  const mine = document.getElementById("mine"), ex = document.getElementById("examples");
+  mine.append(card("bg-warm", S[2].html.replace(' cut', ''), "Fall announcements", "5 masters · learned Oct 12"), card("bg-key", S[1].html, "Speaker lower third", "1 master · learned Sep 30"));
+  ex.append(
+    card("bg-topo", `<div class="box t-title" style="left:160px;top:420px">Announcement</div><div class="box t-desc" style="left:166px;top:580px;width:1300px">Title, subtitle, a short description and a link.</div>`, "Announcement, full screen", "Example · invented"),
+    card("bg-green", `<div class="box t-title" style="left:160px;top:300px;width:1600px;font-size:110px">“Be still, and know”</div><div class="box t-desc" style="left:166px;top:620px">Psalm 46:10</div>`, "Scripture", "Example · invented"),
+    card("bg-key", `<div class="third"></div><div class="box t-desc" style="left:120px;top:860px;width:1700px">Lyrics or a point, lower third</div>`, "Lower third", "Example · invented"),
+  );
+
+  fillGrid(document.getElementById("working-grid"), S, 4);
+  fillGrid(document.getElementById("grid"), S);
+
+  const zoom = document.getElementById("zoom");
+  zoom.addEventListener("input", () => (document.getElementById("grid").style.setProperty("--cols", 10 - zoom.value)));
+  document.getElementById("grid").style.setProperty("--cols", 10 - zoom.value);
+
+  // Large view
+  let cur = 2, rough = true;
+  const viewer = document.getElementById("viewer");
+  function openViewer(i) {
+    cur = i;
+    const s = S[i];
+    viewer.classList.add("shown");
+    document.getElementById("vwhere").textContent = `${s.g} · ${i + 1} of ${S.length}`;
+    document.getElementById("vname").textContent = s.n;
+    draw(document.getElementById("vframe"), s, rough ? "rough" : "");
+    document.getElementById("vissues").innerHTML = (s.issues ?? []).map(([k, t]) => `<div class="issue"><b>${k}</b>${t}</div>`).join("") || `<div class="issue muted">Nothing.</div>`;
+    document.getElementById("vlayers").innerHTML = s.layers.length ? s.layers.map(([name, job, words], j) => `<div class="layer${j === 2 && i === 2 ? " hi" : ""}"><span class="eye on"></span><span>${name}<br><span class="job">${job}</span></span><span class="muted small" style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${words}</span></div>`).join("") : `<div class="muted small">No boxes.</div>`;
+    document.getElementById("vacts").innerHTML = s.acts.map(([k, t]) => `<div class="act"><span class="k">${k}</span><span>${t}</span></div>`).join("");
+    document.getElementById("vnotes").innerHTML = s.notes || `<span class="muted">No notes.</span>`;
+    const film = document.getElementById("film");
+    film.innerHTML = "";
+    S.forEach((t, j) => { const f = document.createElement("div"); f.className = "frame" + (j === i ? " sel" : ""); film.appendChild(f); draw(f, t); f.addEventListener("click", () => openViewer(j)); });
+  }
+  document.getElementById("close").onclick = () => viewer.classList.remove("shown");
+  document.getElementById("prev").onclick = () => openViewer((cur + S.length - 1) % S.length);
+  document.getElementById("next").onclick = () => openViewer((cur + 1) % S.length);
+  document.getElementById("rough").onclick = (e) => { rough = !rough; e.target.classList.toggle("on", rough); openViewer(cur); };
+
+  // Mockup state switcher
+  for (const b of document.querySelectorAll("[data-show]")) b.addEventListener("click", () => {
+    for (const x of document.querySelectorAll("[data-show]")) x.classList.toggle("on", x === b);
+    const want = b.dataset.show;
+    viewer.classList.remove("shown");
+    for (const id of ["empty", "working", "grid"]) document.getElementById("s-" + id).classList.toggle("shown", id === (want === "viewer" ? "grid" : want));
+    if (want === "viewer") openViewer(2);
+  });
+</script>
+</body>
+</html>

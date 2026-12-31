@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Bundles designs</title>
+<style>
+  @font-face { font-family: "Archivo"; src: url("../../public/vendor/fonts/archivo-latin.woff2") format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Martian Mono"; src: url("../../public/vendor/fonts/martian-mono-latin.woff2") format("woff2"); font-weight: 100 900; }
+  :root {
+    --ground: #0C0A11; --surface: #16121C; --raised: #221D2B; --machined: #302838;
+    --hairline: #3D3348; --shadowline: #060409; --text: #F4EFF3; --muted: #A295AC; --dim: #7A6E86;
+    --plum: #8446C9; --plum-lit: #A96FE8; --phosphor: #CBB4F0;
+    --sans: "Archivo", ui-sans-serif, system-ui, sans-serif; --mono: "Martian Mono", ui-monospace, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #08060c; color: var(--text); font-family: var(--sans); font-size: 14px; line-height: 1.42; }
+  .page { max-width: 1240px; margin: 0 auto; padding: 32px 16px 80px; }
+  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: .02em; }
+  .lede { color: var(--muted); margin: 0 0 40px; max-width: 70ch; }
+  .variant { margin: 0 0 72px; }
+  .variant > h2 { font-size: 16px; margin: 0 0 4px; }
+  .variant > p { color: var(--muted); margin: 0 0 6px; max-width: 80ch; }
+  .fixes { color: var(--muted); font-size: 12px; margin: 0 0 16px; max-width: 90ch; }
+  .fixes b { color: var(--text); font-weight: 600; }
+
+  /* The window: Refrain's main column with the rail on the right. */
+  .win { display: grid; grid-template-columns: 1fr 48px; background: var(--ground); border: 1px solid var(--hairline); border-radius: 8px; overflow: hidden; min-height: 560px; }
+  .rail { background: var(--surface); border-left: 1px solid var(--hairline); display: flex; flex-direction: column; align-items: center; gap: 18px; padding-top: 16px; }
+  .rail i { width: 14px; height: 14px; border-radius: 3px; background: var(--machined); display: block; }
+  .rail i.on { background: var(--plum); box-shadow: 0 0 8px rgba(169,111,232,.35); }
+  .main { padding: 20px 24px 28px; min-width: 0; }
+  .crumb { font-family: var(--mono); font-size: 9px; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  .title { font-size: 20px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; margin: 0 0 20px; }
+
+  .label { font-family: var(--mono); font-size: 9px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); display: block; margin-bottom: 6px; }
+  .field { background: var(--shadowline); border: 1px solid var(--hairline); border-radius: 4px; padding: 8px 10px; color: var(--muted); font-size: 13px; }
+  .key { display: inline-block; background: linear-gradient(#3a3144, #2a2332); border: 1px solid var(--hairline); border-radius: 4px; padding: 7px 14px; font-size: 12px; font-weight: 600; color: var(--text); box-shadow: inset 0 1px 0 rgba(255,255,255,.08); white-space: nowrap; }
+  .key.primary { border-color: var(--plum); box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 0 0 1px rgba(132,70,201,.35); }
+  .chip { display: inline-block; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline); border-radius: 3px; padding: 4px 8px; font-family: var(--mono); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--text); white-space: nowrap; }
+  .tile { display: inline-block; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline); border-radius: 3px; padding: 5px 10px; font-size: 12px; font-weight: 500; color: var(--text); white-space: nowrap; }
+  .tile.current { box-shadow: inset 0 0 0 2px var(--plum); font-weight: 700; }
+
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; background: var(--surface); border-radius: 6px; margin-bottom: 20px; }
+  .bar .grow { flex: 1; }
+  .hero { background: var(--raised); border-radius: 8px; padding: 18px 20px; box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 10px 30px -18px rgba(169,111,232,.45); }
+  .flat { background: var(--surface); border-radius: 8px; padding: 16px 18px; }
+  .name { font-size: 18px; font-weight: 700; margin: 0; }
+  .meta { color: var(--muted); font-size: 12px; margin: 2px 0 0; }
+  .verdict { font-size: 15px; margin: 14px 0 0; }
+  .verdict b { color: var(--phosphor); font-family: var(--mono); font-size: 14px; }
+  .sev { font-family: var(--mono); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); width: 72px; flex: 0 0 72px; padding-top: 3px; }
+  .sev.problem { color: var(--text); }
+  .row { display: flex; gap: 12px; align-items: baseline; padding: 8px 0; border-top: 1px solid rgba(61,51,72,.6); }
+  .row:first-child { border-top: 0; }
+  .where { font-weight: 600; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+  .stack { display: flex; flex-direction: column; gap: 28px; }
+  .grp { display: flex; align-items: center; gap: 8px; font-weight: 600; margin: 0 0 6px; }
+  .sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .slide { display: flex; gap: 12px; align-items: baseline; padding: 7px 10px; border-radius: 4px; }
+  .slide:hover, .slide.sel { background: var(--surface); }
+  .slide.sel { box-shadow: inset 2px 0 0 var(--plum); }
+  .num { font-family: var(--mono); font-size: 10px; color: var(--muted); width: 20px; text-align: right; flex: 0 0 20px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dim); display: inline-block; flex: 0 0 6px; transform: translateY(-1px); }
+  .dot.lit { background: var(--plum-lit); box-shadow: 0 0 6px rgba(169,111,232,.6); }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th { text-align: left; font-family: var(--mono); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 400; padding: 0 10px 6px 0; }
+  td { padding: 6px 10px 6px 0; border-top: 1px solid rgba(61,51,72,.6); vertical-align: top; }
+  .two { display: grid; grid-template-columns: 300px 1fr; gap: 20px; }
+  .seg { display: inline-flex; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--hairline); overflow: hidden; }
+  .seg span { padding: 6px 14px; font-family: var(--mono); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  .seg span.on { background: var(--machined); color: var(--text); box-shadow: inset 0 -2px 0 var(--plum); }
+  .drop { border: 1px dashed var(--hairline); border-radius: 6px; padding: 18px; text-align: center; color: var(--muted); }
+  .drop strong { color: var(--text); display: block; font-size: 14px; margin-bottom: 2px; }
+  .chg { display: grid; grid-template-columns: 150px 1fr 1fr; gap: 12px; padding: 7px 0; border-top: 1px solid rgba(61,51,72,.6); font-size: 13px; }
+  .chg:first-of-type { border-top: 0; }
+  .was { color: var(--muted); text-decoration: line-through; text-decoration-color: rgba(162,149,172,.5); }
+  .now { color: var(--text); }
+  .caption { font-family: var(--mono); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 12px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 860px) { .two, .cols { grid-template-columns: 1fr; } .chg { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Bundles: design options</h1>
+  <p class="lede">Three ways to show an open file, then one for comparing two versions and the empty state. Every one answers the design pass: the open file comes first, the opening controls shrink to a bar once a file is open, a box's job is written in plain words, and the presentation's own names are shown as written. Sample content is invented.</p>
+
+  <!-- ============================================================ A -->
+  <section class="variant">
+    <h2>A. Report first</h2>
+    <p>The panel opens on what is wrong, grouped by slide, then lists every slide below. Check and Inspect are one page, so there are no tabs. A slide with nothing wrong is one quiet line.</p>
+    <p class="fixes"><b>Fixes</b> 1 (entry shrinks to a bar), 2 (plain-word jobs and messages), 3 (title first in the summary line), 6 (one severity word, no lamp), 7 (what was not checked is one line at the foot).</p>
+    <div class="win"><div class="main">
+      <div class="crumb">Prep</div>
+      <div class="title">Bundles</div>
+      <div class="bar">
+        <span class="tile current">Example Sunday.probundle</span>
+        <span class="tile">Example Sunday fixed.pro</span>
+        <span class="grow"></span>
+        <span class="chip">Open another</span>
+        <span class="chip">Compare two</span>
+      </div>
+      <div class="hero">
+        <p class="name">Example Sunday</p>
+        <p class="meta">Bundle, 4 slides in 2 groups, 2 media files · opened from a file</p>
+        <p class="verdict"><b>1</b> problem and <b>4</b> warnings before this goes to the booth.</p>
+        <div style="margin-top:14px">
+          <div class="row"><span class="sev problem">Problem</span><span><span class="where">Harvest Supper</span> · Panel: example-panel.png is not in the bundle. The slide will show a blank where the panel should be.</span></div>
+          <div class="row"><span class="sev">Warning</span><span><span class="where">Speaker Intro</span> · Role: capitals stop after 9 of 21 letters, so "Coordinator" shows in ordinary case.</span></div>
+          <div class="row"><span class="sev">Warning</span><span><span class="where">Speaker Intro</span> · Role: "Volunteer Coordinator" likely needs two lines in a one-line box and will be cut off.</span></div>
+          <div class="row"><span class="sev">Warning</span><span><span class="where">Harvest Supper</span> · Description: three lines in a box sized for one; ProPresenter will cut it off.</span></div>
+          <div class="row"><span class="sev">Warning</span><span><span class="where">Whole file</span>: it holds something a newer ProPresenter wrote that this can't read. It is kept as is, but don't save an edit of it.</span></div>
+        </div>
+        <p class="note">Line fit is a rough guess until your church's fonts are measured. Macros were not checked against this ProPresenter.</p>
+      </div>
+      <div style="margin-top:28px" class="stack">
+        <div>
+          <div class="grp"><span class="sw" style="background:#3366cc"></span>Opening</div>
+          <div class="slide"><span class="num">1</span><span class="dot"></span><b>Welcome</b><span class="muted">Welcome, everyone</span></div>
+          <div class="slide"><span class="num">2</span><span class="dot lit"></span><b>Speaker Intro</b><span class="muted">Pat Example / Volunteer Coordinator</span></div>
+        </div>
+        <div>
+          <div class="grp"><span class="sw" style="background:#7f994d"></span>Announcements</div>
+          <div class="slide sel"><span class="num">1</span><span class="dot lit"></span><b>Harvest Supper</b><span class="muted">Harvest Supper / come hungry / Bring a dish to share and stay for the music…</span></div>
+          <div style="margin:6px 0 10px 50px">
+            <table>
+              <thead><tr><th>Box</th><th>Job</th><th>Words or picture</th><th>Where</th></tr></thead>
+              <tbody>
+                <tr><td>Harvest Supper</td><td class="muted">Title</td><td>Harvest Supper <span class="muted small">80 pt</span></td><td class="muted small">122, 120 · 1600×120</td></tr>
+                <tr><td>Subtitle</td><td class="muted">Subtitle</td><td>come hungry <span class="muted small">50 pt</span></td><td class="muted small">126, 60 · 900×63</td></tr>
+                <tr><td>Description</td><td class="muted">Description</td><td>Bring a dish to share and stay for the music in the hall after the second gathering. <span class="muted small">60 pt</span></td><td class="muted small">126, 300 · 1100×90</td></tr>
+                <tr><td>Link</td><td class="muted">Web address</td><td>example.org/supper <span class="muted small">50 pt</span></td><td class="muted small">126, 900 · 800×60</td></tr>
+                <tr><td>QR code</td><td class="muted">QR code</td><td>example-qr.png</td><td class="muted small">1500, 300 · 300×300</td></tr>
+                <tr><td>Panel</td><td class="muted">Full-screen picture</td><td>example-panel.png</td><td class="muted small">0, 0 · 1920×1080</td></tr>
+              </tbody>
+            </table>
+            <p class="note" style="margin-top:6px">Background: example-bg.png</p>
+          </div>
+          <div class="slide"><span class="num">2</span><span class="dot"></span><b>Blank</b><span class="muted">Nothing on this slide</span></div>
+        </div>
+      </div>
+    </div><div class="rail"><i></i><i></i><i></i><i class="on"></i><i></i><i></i></div></div>
+  </section>
+
+  <!-- ============================================================ B -->
+  <section class="variant">
+    <h2>B. Slides and detail</h2>
+    <p>The ProPresenter view: the slide list on the left (with a lamp on any slide that has something to look at), the chosen slide's boxes on the right, its findings at the top of that pane. The whole-file verdict sits over both.</p>
+    <p class="fixes"><b>Fixes</b> 1, 2, 3 (boxes in reading order, title first; the ProPresenter order is one line under them), 4 (Compare is its own mode, not a tab), 6. Best for a long presentation: nothing scrolls past the slide you are reading.</p>
+    <div class="win"><div class="main">
+      <div class="crumb">Prep</div>
+      <div class="title">Bundles</div>
+      <div class="bar">
+        <span class="tile current">Example Sunday.probundle</span>
+        <span class="tile">Example Sunday fixed.pro</span>
+        <span class="grow"></span>
+        <span class="chip">Open another</span>
+        <span class="chip">Compare two</span>
+      </div>
+      <div class="hero">
+        <div style="display:flex; align-items:baseline; gap:16px; flex-wrap:wrap">
+          <p class="name">Example Sunday</p>
+          <p class="meta" style="margin:0">Bundle · 4 slides · 2 media files</p>
+          <p class="verdict" style="margin:0 0 0 auto"><b>1</b> problem · <b>4</b> warnings</p>
+        </div>
+        <div class="two" style="margin-top:16px">
+          <div>
+            <div class="grp small"><span class="sw" style="background:#3366cc"></span>Opening</div>
+            <div class="slide"><span class="num">1</span><span class="dot"></span>Welcome</div>
+            <div class="slide"><span class="num">2</span><span class="dot lit"></span>Speaker Intro</div>
+            <div class="grp small" style="margin-top:14px"><span class="sw" style="background:#7f994d"></span>Announcements</div>
+            <div class="slide sel"><span class="num">1</span><span class="dot lit"></span>Harvest Supper</div>
+            <div class="slide"><span class="num">2</span><span class="dot"></span>Blank</div>
+            <p class="note">Whole file: 1 warning. It holds something this can't read; don't save an edit of it.</p>
+          </div>
+          <div class="flat">
+            <p class="caption">Announcements · slide 1</p>
+            <p class="name" style="font-size:16px">Harvest Supper</p>
+            <div style="margin:12px 0 16px">
+              <div class="row"><span class="sev problem">Problem</span><span>Panel: example-panel.png is not in the bundle.</span></div>
+              <div class="row"><span class="sev">Warning</span><span>Description: three lines in a box sized for one; it will be cut off.</span></div>
+            </div>
+            <table>
+              <thead><tr><th>Job</th><th>Words or picture</th><th>Box name</th></tr></thead>
+              <tbody>
+                <tr><td class="muted">Title</td><td>Harvest Supper</td><td class="muted">Harvest Supper</td></tr>
+                <tr><td class="muted">Subtitle</td><td>come hungry</td><td class="muted">Subtitle</td></tr>
+                <tr><td class="muted">Description</td><td>Bring a dish to share and stay for the music in the hall after the second gathering.</td><td class="muted">Description</td></tr>
+                <tr><td class="muted">Web address</td><td>example.org/supper</td><td class="muted">Link</td></tr>
+                <tr><td class="muted">QR code</td><td>example-qr.png</td><td class="muted">QR code</td></tr>
+                <tr><td class="muted">Full-screen picture</td><td>example-panel.png</td><td class="muted">Panel</td></tr>
+              </tbody>
+            </table>
+            <p class="note">Objects run QR code, Link, Description, Subtitle, Title, Panel in ProPresenter. Title first reads easier for the operator.</p>
+          </div>
+        </div>
+      </div>
+    </div><div class="rail"><i></i><i></i><i></i><i class="on"></i><i></i><i></i></div></div>
+  </section>
+
+  <!-- ============================================================ C -->
+  <section class="variant">
+    <h2>C. One line per slide, open in place</h2>
+    <p>The leanest: the verdict, then every slide as one line in reading order with its findings count. Pressing a slide opens its boxes and findings under it. Nothing else on the page.</p>
+    <p class="fixes"><b>Fixes</b> 1, 2, 3, 6, 7, and the cut list in full (no intro sentence, no helper lines, no tabs). Closest to what is built today, so the smallest change.</p>
+    <div class="win"><div class="main">
+      <div class="crumb">Prep</div>
+      <div class="title">Bundles</div>
+      <div class="bar">
+        <span class="tile current">Example Sunday.probundle</span>
+        <span class="tile">Example Sunday fixed.pro</span>
+        <span class="grow"></span>
+        <span class="chip">Open another</span>
+        <span class="chip">Compare two</span>
+      </div>
+      <div class="hero">
+        <p class="name">Example Sunday</p>
+        <p class="verdict" style="margin-top:6px"><b>1</b> problem and <b>4</b> warnings, on 2 slides.</p>
+        <div style="margin-top:16px">
+          <div class="grp small"><span class="sw" style="background:#3366cc"></span>Opening</div>
+          <div class="slide"><span class="num">1</span><b>Welcome</b><span class="muted">Welcome, everyone</span></div>
+          <div class="slide"><span class="num">2</span><b>Speaker Intro</b><span class="muted">Pat Example / Volunteer Coordinator</span><span style="margin-left:auto" class="small">2 warnings</span></div>
+          <div class="grp small" style="margin-top:14px"><span class="sw" style="background:#7f994d"></span>Announcements</div>
+          <div class="slide sel"><span class="num">1</span><b>Harvest Supper</b><span class="muted">Harvest Supper / come hungry / Bring a dish…</span><span style="margin-left:auto" class="small">1 problem, 1 warning</span></div>
+          <div style="margin:4px 0 12px 42px">
+            <div class="row"><span class="sev problem">Problem</span><span>Panel: example-panel.png is not in the bundle.</span></div>
+            <div class="row"><span class="sev">Warning</span><span>Description: three lines in a box sized for one; it will be cut off.</span></div>
+            <p class="note">Title "Harvest Supper" · Subtitle "come hungry" · Description · Web address "example.org/supper" · QR code · Full-screen picture · background example-bg.png</p>
+          </div>
+          <div class="slide"><span class="num">2</span><b>Blank</b><span class="muted">Nothing on this slide</span></div>
+        </div>
+        <p class="note">Whole file: holds something this can't read; don't save an edit of it. Line fit is a rough guess until your fonts are measured.</p>
+      </div>
+    </div><div class="rail"><i></i><i></i><i></i><i class="on"></i><i></i><i></i></div></div>
+  </section>
+
+  <!-- ============================================================ Compare -->
+  <section class="variant">
+    <h2>Compare two versions (goes with any of A, B or C)</h2>
+    <p>Its own mode, opened from "Compare two" on the bar, so it is never inside one file's panel. Two places to drop a file, labelled for what they are, then the changes slide by slide in before and after columns.</p>
+    <p class="fixes"><b>Fixes</b> 4 (Compare no longer sits under a file it isn't about), 8 (no restated tabs). Box changes read as a sentence, not a field name.</p>
+    <div class="win"><div class="main">
+      <div class="crumb">Prep</div>
+      <div class="title">Bundles</div>
+      <div class="bar">
+        <span class="seg"><span>One file</span><span class="on">Compare two</span></span>
+      </div>
+      <div class="cols" style="margin-bottom:20px">
+        <div><span class="label">As imported</span><div class="drop"><strong>Example Sunday.probundle</strong>4 slides</div></div>
+        <div><span class="label">After hand fixes</span><div class="drop"><strong>Example Sunday fixed.pro</strong>5 slides</div></div>
+      </div>
+      <div class="hero">
+        <p class="verdict" style="margin:0"><b>2</b> slides changed and <b>1</b> added.</p>
+        <div style="margin-top:18px" class="stack">
+          <div>
+            <p class="caption">Announcements · Harvest Supper</p>
+            <div class="chg"><span class="muted">Title box</span><span class="was">named "Harvest Supper", 120 tall at 122, 120</span><span class="now">named "Title", 180 tall at 122, 100</span></div>
+            <div class="chg"><span class="muted">Objects order</span><span class="was">QR code, Link, Description, Subtitle, Title, Panel</span><span class="now">Title, Subtitle, Description, Link, QR code, Panel</span></div>
+          </div>
+          <div>
+            <p class="caption">Opening · Speaker Intro</p>
+            <div class="chg"><span class="muted">Background</span><span class="was">example-bg.png</span><span class="now">none</span></div>
+            <div class="chg"><span class="muted">Role capitals</span><span class="was">first 9 letters</span><span class="now">all 21 letters</span></div>
+          </div>
+          <div>
+            <p class="caption">Announcements · Thank You</p>
+            <div class="chg"><span class="muted">Added</span><span class="was"></span><span class="now">Thank you</span></div>
+          </div>
+        </div>
+      </div>
+    </div><div class="rail"><i></i><i></i><i></i><i class="on"></i><i></i><i></i></div></div>
+  </section>
+
+  <!-- ============================================================ Empty -->
+  <section class="variant">
+    <h2>Before anything is open</h2>
+    <p>Two choices, side by side, and nothing else. On the left, with the packs-folder gate kept (as built); on the right, with it dropped for reading, which is the NOTE in the design pass and your decision.</p>
+    <p class="fixes"><b>Fixes</b> 5 (setup is one field and one key), 8 (no intro, no helper lines).</p>
+    <div class="cols">
+      <div class="win" style="min-height:360px"><div class="main">
+        <div class="crumb">Prep</div>
+        <div class="title">Bundles</div>
+        <div class="hero">
+          <span class="label">Folder for your church's templates</span>
+          <div style="display:flex; gap:8px"><div class="field" style="flex:1">./data/probundle-packs</div><span class="key primary">Use this folder</span></div>
+          <p class="note">On this computer, never in Refrain's code.</p>
+        </div>
+      </div><div class="rail"><i></i><i></i><i></i><i class="on"></i></div></div>
+      <div class="win" style="min-height:360px"><div class="main">
+        <div class="crumb">Prep</div>
+        <div class="title">Bundles</div>
+        <div class="hero">
+          <div class="cols">
+            <div><span class="label">From the library</span><div class="field">Presentation name</div></div>
+            <div><span class="label">From a file</span><div class="drop" style="padding:9px"><strong style="display:inline; font-size:13px">Choose a .pro or .probundle</strong></div></div>
+          </div>
+        </div>
+      </div><div class="rail"><i></i><i></i><i></i><i class="on"></i></div></div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

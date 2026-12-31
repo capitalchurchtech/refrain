@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Bundles studio</title>
+<!-- Mockup only: slides are hand-placed HTML standing in for what Refrain's renderer would draw. -->
+<style>
+  @font-face { font-family: "Archivo"; src: url("../../public/vendor/fonts/archivo-latin.woff2") format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Martian Mono"; src: url("../../public/vendor/fonts/martian-mono-latin.woff2") format("woff2"); font-weight: 100 900; }
+  :root {
+    --ground: #0C0A11; --surface: #16121C; --raised: #221D2B; --machined: #302838;
+    --hairline: #3D3348; --shadowline: #060409; --text: #F4EFF3; --muted: #A295AC; --dim: #7A6E86;
+    --plum: #8446C9; --plum-lit: #A96FE8; --phosphor: #CBB4F0;
+    --sans: "Archivo", ui-sans-serif, system-ui, sans-serif; --mono: "Martian Mono", ui-monospace, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #08060c; color: var(--text); font-family: var(--sans); font-size: 14px; line-height: 1.42; }
+  .page { max-width: 1320px; margin: 0 auto; padding: 32px 16px 80px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .lede { color: var(--muted); margin: 0 0 28px; max-width: 78ch; }
+  .win { display: grid; grid-template-columns: 1fr 48px; background: var(--ground); border: 1px solid var(--hairline); border-radius: 8px; overflow: hidden; }
+  .rail { background: var(--surface); border-left: 1px solid var(--hairline); display: flex; flex-direction: column; align-items: center; gap: 18px; padding-top: 16px; }
+  .rail i { width: 14px; height: 14px; border-radius: 3px; background: var(--machined); display: block; }
+  .rail i.on { background: var(--plum); box-shadow: 0 0 8px rgba(169,111,232,.35); }
+  .main { padding: 20px 24px 28px; min-width: 0; }
+  .crumb { font-family: var(--mono); font-size: 9px; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  .title { font-size: 20px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; margin: 0 0 16px; }
+  .label { font-family: var(--mono); font-size: 9px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); display: block; margin-bottom: 6px; }
+  .chip { display: inline-block; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline); border-radius: 3px; padding: 4px 8px; font-family: var(--mono); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--text); white-space: nowrap; }
+  .tile { display: inline-flex; gap: 6px; align-items: center; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline); border-radius: 3px; padding: 5px 10px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .key { display: inline-block; background: linear-gradient(#3a3144, #2a2332); border: 1px solid var(--plum); border-radius: 4px; padding: 8px 16px; font-size: 13px; font-weight: 600; box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 0 14px -4px rgba(169,111,232,.5); white-space: nowrap; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; background: var(--surface); border-radius: 6px; margin-bottom: 16px; }
+  .grow { flex: 1; }
+  .src { display: flex; gap: 6px; align-items: center; }
+  .src b { font-weight: 600; }
+  .from { font-family: var(--mono); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--phosphor); }
+  .studio { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; }
+  .stage { min-width: 0; background: var(--raised); border-radius: 8px; padding: 16px; box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 10px 30px -18px rgba(169,111,232,.45); }
+  .side { display: flex; flex-direction: column; gap: 14px; }
+  .flat { background: var(--surface); border-radius: 8px; padding: 14px; }
+  .row { display: flex; gap: 10px; align-items: baseline; padding: 6px 0; border-top: 1px solid rgba(61,51,72,.6); font-size: 13px; }
+  .row:first-of-type { border-top: 0; }
+  .sev { font-family: var(--mono); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); flex: 0 0 64px; }
+
+  /* A slide, drawn by Refrain at 1920x1080 and scaled. Positions below are the boxes' real coordinates. */
+  .slide { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: #fff; }
+  .frame { position: relative; overflow: hidden; border-radius: 4px; background: #000; }
+  .frame.big { width: 100%; aspect-ratio: 16/9; }
+  .bg-topo { background:
+      radial-gradient(ellipse at 20% 30%, rgba(255,255,255,.06) 0 2px, transparent 3px) 0 0/90px 90px,
+      repeating-radial-gradient(circle at 70% 60%, rgba(255,255,255,.05) 0 2px, transparent 2px 38px),
+      linear-gradient(135deg, #24405e, #11243a 60%, #0b1726); }
+  .bg-warm { background: repeating-radial-gradient(circle at 30% 70%, rgba(255,255,255,.05) 0 2px, transparent 2px 44px), linear-gradient(135deg, #5a3a22, #2b1a10); }
+  .box { position: absolute; }
+  .t-title { font-weight: 500; font-size: 130px; line-height: .96; }
+  .t-kicker { font-style: italic; font-family: Georgia, serif; font-size: 64px; color: #d9e6b8; }
+  .t-desc { font-size: 60px; line-height: 1.2; }
+  .t-desc b { background: #6f8a3c; padding: 0 6px; border-radius: 6px; font-weight: 700; }
+  .t-link { font-size: 50px; }
+  .t-link b { font-weight: 700; }
+  .qr { background: #fff; padding: 18px; }
+  .qr div { width: 100%; height: 100%; background:
+      linear-gradient(90deg, #000 50%, transparent 50%) 0 0/40px 40px,
+      linear-gradient(#000 50%, transparent 50%) 0 0/40px 40px; background-blend-mode: difference; opacity: .9; }
+  .photo { background: linear-gradient(160deg, #c79a5a, #7a4f2b 55%, #3c2615); }
+  .photo::after { content: "photo.jpg"; position: absolute; bottom: 20px; left: 24px; font-size: 34px; color: rgba(255,255,255,.7); font-family: Menlo, monospace; }
+  .overflow { outline: 6px dashed #ffcf4d; outline-offset: -6px; }
+  .flag { position: absolute; font: 600 30px/1 "Helvetica Neue", sans-serif; background: #ffcf4d; color: #000; padding: 6px 10px; }
+  .third { position: absolute; left: 0; right: 0; bottom: 0; height: 430px; background: linear-gradient(transparent, rgba(0,0,0,.85) 30%); }
+  .bgclear { background: #1b2a1b; }
+  .bgclear::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(45deg, #222 0 30px, #262626 30px 60px); }
+
+  .strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 14px; }
+  .thumb .frame { width: 100%; aspect-ratio: 16/9; }
+  .thumb p { margin: 5px 0 0; font-size: 12px; display: flex; gap: 6px; align-items: baseline; }
+  .thumb .n { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+  .thumb.sel .frame { box-shadow: 0 0 0 2px var(--plum); }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--plum-lit); box-shadow: 0 0 6px rgba(169,111,232,.6); display: inline-block; }
+  .grp { font-family: var(--mono); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 16px 0 0; grid-column: 1 / -1; }
+  .drawn { font-size: 11px; color: var(--muted); margin: 8px 0 0; }
+  .src-list .row { font-size: 12.5px; }
+  .claude { border-left: 2px solid var(--plum); padding: 8px 10px; background: var(--shadowline); border-radius: 0 4px 4px 0; font-size: 12.5px; }
+  .claude .from { display: block; margin-bottom: 4px; }
+  .section { margin: 0 0 56px; }
+  .section h2 { font-size: 16px; margin: 0 0 4px; }
+  .section > p { color: var(--muted); margin: 0 0 14px; max-width: 80ch; }
+  .flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .step { background: var(--surface); border-radius: 8px; padding: 14px; }
+  .step b { display: block; margin-bottom: 4px; }
+  @media (max-width: 980px) { .studio { grid-template-columns: 1fr; } .flow { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Bundles studio: from a document to slides you can see</h1>
+  <p class="lede">A Word document, a theme and pictures go in, through Claude over the MCP or dropped on the screen. A draft comes out, every slide drawn in the window, and the draft is exported as a bundle you import. Nothing touches ProPresenter's library. The slides below are drawn the way Refrain would draw them: each box at its real position, in the church's installed fonts, over the theme's own background. All content is invented.</p>
+
+  <section class="section">
+    <h2>The flow</h2>
+    <div class="flow">
+      <div class="step"><b>1. Bring</b><span class="muted small">A .docx, a .protheme (or a pack learned from one), and pictures. From Claude ("make this week's slides from this doc") or dropped here.</span></div>
+      <div class="step"><b>2. Draft</b><span class="muted small">Each heading becomes a slide on the theme master that fits it: with or without a picture, with or without a QR code. Words go in the way ProPresenter writes them.</span></div>
+      <div class="step"><b>3. See and fix</b><span class="muted small">Every slide drawn here. Claude or you change words, swap a master, re-break a line; the drawing updates. Problems marked on the slide.</span></div>
+      <div class="step"><b>4. Export</b><span class="muted small">A new .probundle, never written into the library. Import it in ProPresenter. After import, Refrain can check its drawings against ProPresenter's own.</span></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>The screen</h2>
+    <p>One draft open. The big slide is the work; the strip is every slide in the draft, by group. The side holds where it came from and what to look at. Claude's last change is said in one line, so a person at the desk can see what the MCP did.</p>
+    <div class="win"><div class="main">
+      <div class="crumb">Prep</div>
+      <div class="title">Bundles</div>
+      <div class="bar">
+        <span class="tile"><span class="from">Draft</span> Harvest Sunday announcements</span>
+        <span class="tile">Example Sunday fixed.pro</span>
+        <span class="grow"></span>
+        <span class="chip">New draft</span>
+        <span class="chip">Open a file</span>
+        <span class="chip">Compare two</span>
+      </div>
+
+      <div class="studio">
+        <div class="stage">
+          <div class="frame big" id="big"></div>
+          <p class="drawn">Drawn by Refrain from the file, in this Mac's fonts. ProPresenter may wrap a line differently.</p>
+
+          <div class="strip" id="strip"></div>
+        </div>
+
+        <div class="side">
+          <div class="flat">
+            <span class="label">Slide 3 · Harvest Supper</span>
+            <div class="row"><span class="sev" style="color:var(--text)">Problem</span><span>The description runs past its box; the last line is cut off. Shorten it, or use the two-line master.</span></div>
+            <div class="row"><span class="sev">Warning</span><span>"gathering." would sit alone on the last line.</span></div>
+          </div>
+          <div class="claude">
+            <span class="from">Claude, 2:14 pm</span>
+            Made 6 slides from <b>Announcements Oct 26.docx</b> on <b>Fall theme</b>. Put the supper photo on slide 3 and a QR code for example.org/supper.
+          </div>
+          <div class="flat src-list">
+            <span class="label">Made from</span>
+            <div class="row"><span class="sev">Document</span><span>Announcements Oct 26.docx · 6 headings</span></div>
+            <div class="row"><span class="sev">Theme</span><span>Fall theme · 5 masters</span></div>
+            <div class="row"><span class="sev">Pictures</span><span>supper.jpg, choir.jpg</span></div>
+          </div>
+          <div><span class="key">Export bundle</span></div>
+          <p class="muted small" style="margin:0">Saves Harvest Sunday announcements.probundle to Downloads. Import it in ProPresenter.</p>
+        </div>
+      </div>
+    </div><div class="rail"><i></i><i></i><i></i><i class="on"></i><i></i><i></i></div></div>
+  </section>
+
+  <section class="section">
+    <h2>What Claude can do over the MCP</h2>
+    <p>Every change works on the draft, never a library file, and every answer comes back with the slide drawn, so Claude sees what you see.</p>
+    <div class="flow">
+      <div class="step"><b>Make</b><span class="muted small">new_draft(document, theme, pictures) · add_slide(heading, master) · learn_theme(protheme)</span></div>
+      <div class="step"><b>Change</b><span class="muted small">set_words(slide, box, text) · use_master(slide, master) · set_picture(slide, file) · natural_breaks(slide) · reorder(slides)</span></div>
+      <div class="step"><b>Look</b><span class="muted small">preview(slide) returns the drawing · check(draft) · read_slide · list_masters</span></div>
+      <div class="step"><b>Finish</b><span class="muted small">export_bundle(draft) writes a new file and nothing else. Asks you before a large change.</span></div>
+    </div>
+  </section>
+</div>
+
+<script>
+  // Slides as Refrain would draw them: boxes at their real 1920x1080 positions.
+  const slides = [
+    { g: "Opening", n: "Welcome", bg: "bg-topo", html: `<div class="box t-title" style="left:160px;top:420px;width:1600px">Welcome home</div><div class="box t-kicker" style="left:166px;top:340px">we're glad you're here</div>` },
+    { g: "Opening", n: "Speaker Intro", bg: "bgclear", html: `<div class="third"></div><div class="box" style="left:88px;top:800px;font-size:96px;font-weight:500">Pat Example</div><div class="box" style="left:92px;top:920px;font-size:52px;letter-spacing:.06em;text-transform:uppercase;color:#d9e6b8">Volunteer Coordinator</div>` },
+    { g: "Announcements", n: "Harvest Supper", bg: "bg-warm", flag: true, html: `
+        <div class="box t-kicker" style="left:126px;top:80px">come hungry</div>
+        <div class="box t-title" style="left:122px;top:150px;width:1100px">Harvest Supper</div>
+        <div class="box t-desc overflow" style="left:126px;top:330px;width:1000px;height:216px">Bring a dish to share and stay for the music in the hall after the <b>second gathering.</b></div>
+        <div class="box t-link" style="left:126px;top:900px">example.org/<b>supper</b></div>
+        <div class="box photo" style="left:1270px;top:150px;width:540px;height:640px"></div>
+        <div class="box qr" style="left:1519px;top:150px;width:291px;height:291px"><div></div></div>
+        <div class="flag" style="left:126px;top:552px">Cut off</div>` },
+    { g: "Announcements", n: "Choir Night", bg: "bg-topo", html: `
+        <div class="box t-kicker" style="left:126px;top:200px">sing with us</div>
+        <div class="box t-title" style="left:122px;top:270px;width:1600px">Choir Night</div>
+        <div class="box t-desc" style="left:126px;top:450px;width:1300px">Thursdays at <b>7 pm</b> in the chapel. Everyone welcome.</div>
+        <div class="box t-link" style="left:126px;top:900px">example.org/<b>choir</b></div>` },
+    { g: "Announcements", n: "Serve Day", bg: "bg-topo", html: `
+        <div class="box t-kicker" style="left:126px;top:200px">serve with us</div>
+        <div class="box t-title" style="left:122px;top:270px;width:1600px">Serve Day</div>
+        <div class="box t-desc" style="left:126px;top:450px;width:1300px">Saturday, <b>November 8</b> at 9 am.<br>Gloves and coffee provided.</div>` },
+    { g: "Closing", n: "Blank", bg: "bg-topo", html: `` },
+  ];
+  function draw(el, s) {
+    const d = document.createElement("div");
+    d.className = "slide " + s.bg;
+    d.innerHTML = s.html;
+    el.appendChild(d);
+    const fit = () => (d.style.transform = `scale(${el.clientWidth / 1920})`);
+    fit(); new ResizeObserver(fit).observe(el);
+  }
+  draw(document.getElementById("big"), slides[2]);
+  const strip = document.getElementById("strip");
+  let last = null;
+  slides.forEach((s, i) => {
+    if (s.g !== last) { const h = document.createElement("p"); h.className = "grp"; h.textContent = s.g; strip.appendChild(h); last = s.g; }
+    const t = document.createElement("div");
+    t.className = "thumb" + (i === 2 ? " sel" : "");
+    const f = document.createElement("div"); f.className = "frame"; t.appendChild(f);
+    t.insertAdjacentHTML("beforeend", `<p><span class="n">${i + 1}</span>${s.n}${s.flag ? ' <span class="dot"></span>' : ""}</p>`);
+    strip.appendChild(t);
+    draw(f, s);
+  });
+</script>
+</body>
+</html>
