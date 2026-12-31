@@ -6,7 +6,7 @@
  *
  * The entry points at this copy of Refrain, so the assistant and this screen use the same drafts.
  */
-import { copyFile, readFile, realpath, rename, stat, writeFile, mkdir } from "node:fs/promises";
+import { copyFile, readFile, realpath, rename, stat, unlink, writeFile, mkdir } from "node:fs/promises";
 import { existsSync, realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -109,14 +109,16 @@ export async function connect(client, root, { node, ...opts } = {}) {
       throw new Error(`${file} isn't readable JSON, so Refrain left it alone. Fix it, or add Refrain by hand.`);
     }
     const { json, exists } = read;
+    const had = Boolean(json.mcpServers?.[SERVER_NAME]);
     const entry = serverEntry(root, node);
     json.mcpServers = { ...json.mcpServers, [SERVER_NAME]: client === "code" ? { type: "stdio", ...entry, env: {} } : entry };
     const mode = exists ? (await stat(file)).mode & 0o777 : 0o600;
-    if (exists) await copyFile(file, `${file}.before-refrain`);
-    else await mkdir(path.dirname(file), { recursive: true });
+    // Kept from before Refrain's entry was first added: connecting again doesn't write over it.
+    if (!exists) await mkdir(path.dirname(file), { recursive: true });
+    else if (!had || !existsSync(`${file}.before-refrain`)) await copyFile(file, `${file}.before-refrain`);
     const temp = `${file}.refrain-${process.pid}.tmp`;
     await writeFile(temp, `${JSON.stringify(json, null, 2)}\n`, { mode });
-    if ((await stamp()) !== before) continue;
+    if ((await stamp()) !== before) { await unlink(temp); continue; }
     await rename(temp, file);
     return connectionStatus(client, root, opts);
   }

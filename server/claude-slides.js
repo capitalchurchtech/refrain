@@ -78,9 +78,9 @@ export function claudeSlidesRouter({ busyReason = () => null, appRoot = process.
   async function target(d, n) {
     const list = await playlistOf(d);
     const item = list.items[n ?? list.current] ?? null;
-    if (n === undefined || item?.draft === d.id) return { ...d, item: item?.n ?? null, arrangement: item?.arrangement ?? null };
+    if (n === undefined || item?.draft === d.id) return { ...d, item: item?.n ?? null, arrangement: item?.arrangement ?? null, listed: list.source ?? null };
     if (!item?.available || item.draft) return null;
-    return { id: d.id, file: list.source, inside: item.entry, baseline: null, name: item.name, version: d.version, note: null, changed: null, from: "From the playlist, not changed", item: item.n, arrangement: item.arrangement };
+    return { id: d.id, file: list.source, listed: list.source, inside: item.entry, baseline: null, name: item.name, version: d.version, note: null, changed: null, from: "From the playlist, not changed", item: item.n, arrangement: item.arrangement };
   }
 
   async function build(d, engine) {
@@ -93,7 +93,7 @@ export function claudeSlidesRouter({ busyReason = () => null, appRoot = process.
     });
     const deck = { id: d.id, name: d.name, from: d.from, version: d.version, note: d.note, changed: d.changed, engine, removed: out.removed, comparable: Boolean(d.baseline) };
     const { groups, arrangements, selected } = out.structure;
-    Object.assign(deck, { item: d.item, readOnly: Boolean(d.inside && d.file.endsWith(".proplaylist")), groups, arrangements, lanes: out.lanes, conventions: d.conventions.stamp });
+    Object.assign(deck, { item: d.item, readOnly: Boolean(d.inside && d.file.endsWith(".proplaylist")), groups, arrangements, lanes: out.lanes, conventions: rulesStamp(d.conventions) });
     // The order that plays: the playlist item's arrangement, else the one the file has selected. A
     // file with twins opens on every slide, so both of a pair are on screen.
     deck.order = out.lanes.length ? "" : [d.arrangement, selected].find((id) => id && arrangements.some((a) => a.id === id)) ?? "";
@@ -128,9 +128,14 @@ export function claudeSlidesRouter({ busyReason = () => null, appRoot = process.
     return deck;
   }
 
-  function deckOf(d) {
+  // What the screen watches: the saved conventions and the church's checks, either of which redraws.
+  const rulesStamp = (conventions) => `${conventions.stamp}:${createHash("sha256").update(JSON.stringify(loadChecks(church()))).digest("hex").slice(0, 12)}`;
+
+  async function deckOf(d) {
     const engine = findHelper() ? "swift" : "browser";
-    const key = `${d.id}\0${d.version}\0${d.item}\0${d.arrangement}\0${d.conventions.stamp}\0${JSON.stringify(loadChecks(church()))}\0${engine}`;
+    // A playlist exported again changes its other items without changing the draft.
+    const listed = d.listed ? await stat(d.listed).then((s) => s.mtimeMs, () => 0) : 0;
+    const key = `${d.id}\0${d.version}\0${d.item}\0${d.arrangement}\0${rulesStamp(d.conventions)}\0${listed}\0${engine}`;
     let deck = decks.get(key);
     if (!deck) {
       deck = build(d, engine);
@@ -142,7 +147,7 @@ export function claudeSlidesRouter({ busyReason = () => null, appRoot = process.
   }
 
   router.get("/drafts", async (_req, res) => {
-    res.json({ drafts: await listDrafts(staging), conventions: (await loadConventions(church())).stamp });
+    res.json({ drafts: await listDrafts(staging), conventions: rulesStamp(await loadConventions(church())) });
   });
 
   router.get("/playlist", async (req, res) => {

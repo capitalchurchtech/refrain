@@ -542,3 +542,32 @@ test("a box can be emptied and filled again, lines stay apart, cut words say so,
   assert.equal(found.length, 1);
   assert.match(found[0].message, /draws ô wrongly/);
 });
+
+test("a highlight follows its own box when others move, shared group names keep an arrangement straight, and bold survives a label", { skip }, async () => {
+  const { call, root } = await setup();
+  const uid = (n) => ({ string: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}` });
+  const rtf = (w) => Buffer.from(`{\\rtf1\\ansi{\\fonttbl\\f0\\fnil\\fcharset0 HelveticaNeue;}\n\\pard\n\n\\f0\\fs80 \\cf2 ${w}}`, "latin1");
+  const at = (x, y, width, height) => ({ origin: { x, y }, size: { width, height } });
+  const { Presentation } = lib.loadSchema();
+  const slide = (n) => ({ uuid: uid(n), name: "Ruth 1:1", actions: [{ uuid: uid(n + 1), label: { text: "Ruth 1:1" }, type: 11, slide: { presentation: { base_slide: { elements: [
+    { element: { uuid: uid(n + 2), name: "Extra", bounds: at(0, 0, 100, 100), fill: { enable: true } } },
+    { element: { uuid: uid(n + 3), name: "Label", bounds: at(100, 900, 1600, 60), text: { rtf_data: rtf("Ruth 1:1"), attributes: {} } }, data_links: [{ slide_Label_Text: {} }] },
+    { element: { uuid: uid(n + 4), name: "Highlight", bounds: at(100, 905, 220, 48), fill: { enable: true } } },
+  ] } } } }] });
+  const file = path.join(root, "Twice.pro");
+  fs.writeFileSync(file, Presentation.encode(Presentation.fromObject({
+    uuid: uid(90), name: "Twice", cues: [slide(10), slide(20)],
+    cue_groups: [{ group: { uuid: uid(91), name: "Blank" }, cue_identifiers: [uid(10)] }, { group: { uuid: uid(92), name: "Blank" }, cue_identifiers: [uid(20)] }],
+    arrangements: [{ uuid: uid(93), name: "Main", group_identifiers: [uid(91), uid(92)] }],
+  })).finish());
+
+  const built = await call("refrain_build_from", { source: { path: file }, name: "Next", slides: [{ from: 1, words: { [uid(13).string]: "**Romans 12:3**" } }, { from: 2, group: "Other" }, { from: 2 }] });
+  const doc = lib.decodePresentation(lib.readBundle(fs.readFileSync(built.file)).find((e) => e.name.endsWith(".pro")).data).doc;
+  assert.equal(doc.arrangements[0].group_identifiers.length, 2, "each Blank once");
+  const label = doc.cues[0].actions[0].slide.presentation.base_slide.elements[1];
+  assert.match(Buffer.from(label.element.text.rtf_data).toString("latin1"), /\\b\\fs80 \\cf2 Romans 12:3/, "still bold");
+
+  const copy = await call("refrain_make_copy", { path: file });
+  const r = await call("refrain_edit_boxes", { copy_id: copy.copy_id, changes: [{ box: uid(12).string, arrange: "delete" }, { box: uid(13).string, words: "Deuteronomy 31:6" }] });
+  assert.deepEqual(r.highlights_fitted.map((h) => [h.box, h.name]), [[uid(14).string, "Highlight"]]);
+});

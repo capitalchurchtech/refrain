@@ -54,6 +54,7 @@ function runHelper(helper, jobs) {
     const child = spawn(helper, [], { stdio: ["pipe", "pipe", "ignore"] });
     const timer = setTimeout(() => child.kill(), HELPER_MS);
     let out = "";
+    child.stdout.setEncoding("utf8"); // a character may arrive in two pieces
     child.stdout.on("data", (d) => (out += d));
     child.on("error", reject);
     child.on("close", () => {
