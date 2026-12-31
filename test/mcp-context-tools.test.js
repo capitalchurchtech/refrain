@@ -10,6 +10,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { autoPlan } from "./mcp-plan-helper.js";
 import { createMcpServer } from "../server/mcp/server.js";
 import { describeAction } from "../server/mcp/actions.js";
 
@@ -47,7 +48,7 @@ function makeWorkspace(dir) {
 async function connect({ config = {}, userWorkspaces } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "refrain-ctx-"));
   const server = createMcpServer({ root, staging: path.join(root, "staging"), getConfig: () => config, userWorkspaces: userWorkspaces ?? path.join(root, "no-propresenter") });
-  const client = new Client({ name: "test", version: "1" });
+  const client = autoPlan(new Client({ name: "test", version: "1" }));
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(a), client.connect(b)]);
   await client.listTools();
